@@ -23,7 +23,27 @@ MonoBehaviour:
     m_SerializedTextureGuid:
       m_GuidLow: 11237724096882219026
       m_GuidHigh: 7421129882276304009
-    m_Size: {x: 0.5, y: 0.625}
+    m_Size: {x: 0.4, y: 0.5}
     m_SpecifySize: 1
     m_Name: Chili_Seeds
+    m_Texture: {fileID: 0}
+  - m_SerializedGuid:
+      m_GuidLow: 4965158254828607343
+      m_GuidHigh: 16508972673286479545
+    m_SerializedTextureGuid:
+      m_GuidLow: 14426294669269961237
+      m_GuidHigh: 9277997018665603978
+    m_Size: {x: 0.4, y: 0.5}
+    m_SpecifySize: 1
+    m_Name: Banana_Seeds
+    m_Texture: {fileID: 0}
+  - m_SerializedGuid:
+      m_GuidLow: 4844444629162156724
+      m_GuidHigh: 10151264396447947180
+    m_SerializedTextureGuid:
+      m_GuidLow: 2460136081010348208
+      m_GuidHigh: 3774564644074714651
+    m_Size: {x: 0.4, y: 0.5}
+    m_SpecifySize: 1
+    m_Name: Cactus
     m_Texture: {fileID: 0}
