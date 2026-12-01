@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "534915765782",
+    "project_id": "ddaxitd-asg1-b2a58",
+    "storage_bucket": "ddaxitd-asg1-b2a58.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:534915765782:android:a0e07ffa0d03eadabc4737",
+        "android_client_info": {
+          "package_name": "com.plantera.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBsbe-nMY31XuAwkW1YHhNLPoKxYfPC6C4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
