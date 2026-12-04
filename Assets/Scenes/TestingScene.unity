@@ -363,7 +363,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8035160745926390568, guid: e3f7de22cd547f446bad7d324681264e, type: 3}
       propertyPath: m_Name
-      value: Cactus
+      value: Cactus_Seeds
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

@@ -37,7 +37,9 @@ public class GrabObject : MonoBehaviour
     private void TryBeginDrag(Vector2 screenPosition)
     {
         Ray ray = arCamera.ScreenPointToRay(screenPosition);
-        if (!Physics.Raycast(ray, out RaycastHit hit) || hit.transform != transform)
+        if (!Physics.Raycast(ray, out RaycastHit hit, Mathf.Infinity,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+            || hit.transform.GetComponentInParent<GrabObject>() != this)
             return;
 
         // Keep the object at its current depth while moving it across the screen.

@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 9125318105780756044}
   - component: {fileID: 2000334955843980658}
   - component: {fileID: 3154704899155577620}
+  - component: {fileID: 6789200000000000001}
   m_Layer: 0
   m_Name: Base_Pot
   m_TagString: Untagged
@@ -35,6 +36,8 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 7784015510300000001}
+  - {fileID: 5300418591251148221}
+  - {fileID: 7711427086674809094}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!33 &8796474529752337669
@@ -150,6 +153,71 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 1451788305469179866, guid: db50e4b8124dcf64cb051c5ababee92c, type: 3}
+--- !u!114 &6789200000000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 425820801456071889}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d526c2f22f64e6ba12c75ea3826359a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BasePotSeedPlanter
+  secondsPerGameDay: 5
+  bananaStage1Prefab: {fileID: 8087443924138113188, guid: aa0d3fbc4c541194fb4d0ea666e3c93d, type: 3}
+  bananaStage2Prefab: {fileID: 8533060289605056483, guid: 840dea794f469a345a5005a200713789, type: 3}
+  bananaStage3Prefab: {fileID: 3887815797435108462, guid: 2822c99eb457b454d9d309c3272969e9, type: 3}
+  cactusStage1Prefab: {fileID: 78604513210114458, guid: 1155a5402106f9641916130bcc9a192b, type: 3}
+  cactusStage2Prefab: {fileID: 5387458183816178713, guid: 5e868486cbf244f43892bf9615f16488, type: 3}
+  cactusStage3Prefab: {fileID: 1629280382978550205, guid: 819f346eb76d87c499cde916d413b6b3, type: 3}
+  chiliStage1Prefab: {fileID: 7763376801352818687, guid: 0afa90e8e5f3b6a41a86de1cdb375d51, type: 3}
+  chiliStage2Prefab: {fileID: 7519787643586528923, guid: b0fc21fca0c19d74481c8e0ce0292648, type: 3}
+  chiliStage3Prefab: {fileID: 8765611879716504147, guid: 49521309f4c8d8942be49e8c22962400, type: 3}
+  bananaStage1To2Days: 120
+  bananaStage2To3Days: 240
+  cactusStage1To2Days: 365
+  cactusStage2To3Days: 365
+  chiliStage1To2Days: 56
+  chiliStage2To3Days: 75
+  bananaWaterDaysPerRefill: 28
+  bananaFertiliserDaysPerRefill: 56
+  cactusWaterDaysPerRefill: 120
+  cactusFertiliserDaysPerRefill: 90
+  chiliWaterDaysPerRefill: 18
+  chiliFertiliserDaysPerRefill: 32
+--- !u!1 &6121525651255374539
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5300418591251148221}
+  m_Layer: 0
+  m_Name: Timer Location
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5300418591251148221
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6121525651255374539}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 1.25, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1248794646024745670}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &7784015510300000000
 GameObject:
   m_ObjectHideFlags: 0
@@ -250,3 +318,34 @@ MonoBehaviour:
   onObjectExited:
     m_PersistentCalls:
       m_Calls: []
+--- !u!1 &8070759210373854927
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7711427086674809094}
+  m_Layer: 0
+  m_Name: Timer Location
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7711427086674809094
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8070759210373854927}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 1.25, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1248794646024745670}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}

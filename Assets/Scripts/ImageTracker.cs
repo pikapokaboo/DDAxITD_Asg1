@@ -16,6 +16,8 @@ public class ImageTracker : MonoBehaviour
 
     private Dictionary<GameObject, GameObject> spawnedObjects = new Dictionary<GameObject, GameObject>();
 
+    private HashSet<string> consumedPlaceables = new HashSet<string>();
+
     private string[] someArray = new string[]{"Image1", "Image2", "Image3"};
 
     private void Start()
@@ -61,26 +63,76 @@ public class ImageTracker : MonoBehaviour
     {
         if(trackedImage != null)
         {
+            string imageName = trackedImage.referenceImage.name;
+            if (consumedPlaceables.Contains(imageName))
+                return;
+
+            if (!spawnedPrefabs.TryGetValue(imageName, out GameObject spawnedPrefab) || spawnedPrefab == null)
+                return;
+
             if (trackedImage.trackingState == TrackingState.Limited || trackedImage.trackingState == TrackingState.None)
             {
                 //Disable the associated content
-                spawnedPrefabs[trackedImage.referenceImage.name].transform.SetParent(null);
-                spawnedPrefabs[trackedImage.referenceImage.name].SetActive(false);
+                spawnedPrefab.transform.SetParent(null);
+                spawnedPrefab.SetActive(false);
             }
             else if (trackedImage.trackingState == TrackingState.Tracking)
             {
                 Debug.Log(trackedImage.gameObject.name + " is being tracked.");
                 //Enable the associated content
-                if(spawnedPrefabs[trackedImage.referenceImage.name].transform.parent != trackedImage.transform)
+                if(spawnedPrefab.transform.parent != trackedImage.transform)
                 {
-                    Debug.Log("Enabling associated content: " + spawnedPrefabs[trackedImage.referenceImage.name].name);
-                    spawnedPrefabs[trackedImage.referenceImage.name].transform.SetParent(trackedImage.transform);
-                    spawnedPrefabs[trackedImage.referenceImage.name].transform.localPosition = spawnedObjects[spawnedPrefabs[trackedImage.referenceImage.name]].transform.localPosition;
-                    spawnedPrefabs[trackedImage.referenceImage.name].transform.localRotation = spawnedObjects[spawnedPrefabs[trackedImage.referenceImage.name]].transform.localRotation;
+                    Debug.Log("Enabling associated content: " + spawnedPrefab.name);
+                    spawnedPrefab.transform.SetParent(trackedImage.transform);
+                    spawnedPrefab.transform.localPosition = spawnedObjects[spawnedPrefab].transform.localPosition;
+                    spawnedPrefab.transform.localRotation = spawnedObjects[spawnedPrefab].transform.localRotation;
 
-                    spawnedPrefabs[trackedImage.referenceImage.name].SetActive(true);
+                    spawnedPrefab.SetActive(true);
                 }
             }
         }
+    }
+
+    public bool ConsumePlaceable(GameObject placeable)
+    {
+        if (placeable == null)
+            return false;
+
+        string consumedName = null;
+        foreach (KeyValuePair<string, GameObject> entry in spawnedPrefabs)
+        {
+            if (entry.Value == placeable)
+            {
+                consumedName = entry.Key;
+                break;
+            }
+        }
+
+        // Fall back to the prefab name if the collider supplied a nested object
+        // rather than the exact GameObject stored by this tracker.
+        if (consumedName == null)
+        {
+            string candidateName = placeable.name.Replace("(Clone)", string.Empty).Trim();
+            if (spawnedPrefabs.ContainsKey(candidateName))
+                consumedName = candidateName;
+        }
+
+        if (consumedName == null)
+            return false;
+
+        GameObject trackedPlaceable = spawnedPrefabs[consumedName];
+        consumedPlaceables.Add(consumedName);
+        spawnedPrefabs.Remove(consumedName);
+        spawnedObjects.Remove(placeable);
+
+        // If the collider came from another instance, also remove the tracked copy.
+        if (trackedPlaceable != null && trackedPlaceable != placeable)
+        {
+            spawnedObjects.Remove(trackedPlaceable);
+            trackedPlaceable.SetActive(false);
+            Destroy(trackedPlaceable);
+        }
+
+        return true;
     }
 }

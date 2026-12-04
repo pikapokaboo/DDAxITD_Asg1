@@ -27,11 +27,38 @@ public class PotObjectDetector : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        GameObject detectedObject = other.attachedRigidbody != null
-            ? other.attachedRigidbody.gameObject
-            : other.gameObject;
+        GrabObject draggable = other.GetComponentInParent<GrabObject>();
+        GameObject detectedObject = draggable != null
+            ? draggable.gameObject
+            : other.attachedRigidbody != null
+                ? other.attachedRigidbody.gameObject
+                : other.gameObject;
 
         Debug.Log($"{detectedObject.name} entered the pot trigger.", detectedObject);
+
+        // Only the base pot has this component. Trigger copies in planted pots
+        // can still report objects, but cannot plant another object.
+        BasePotSeedPlanter planter = GetComponentInParent<BasePotSeedPlanter>();
+        if (planter != null)
+            planter.TryPlant(detectedObject);
+
+        PlantGrowth plantGrowth = GetComponentInParent<PlantGrowth>();
+        if (plantGrowth != null && plantGrowth.ApplyCare(detectedObject))
+        {
+            Debug.Log($"{detectedObject.name} replenished the plant.", detectedObject);
+            ImageTracker imageTracker = FindAnyObjectByType<ImageTracker>();
+            if (imageTracker != null)
+                imageTracker.ConsumePlaceable(detectedObject);
+
+            foreach (Renderer renderer in detectedObject.GetComponentsInChildren<Renderer>(true))
+                renderer.enabled = false;
+            foreach (Collider collider in detectedObject.GetComponentsInChildren<Collider>(true))
+                collider.enabled = false;
+
+            detectedObject.SetActive(false);
+            Destroy(detectedObject);
+        }
+
         onObjectEntered.Invoke(detectedObject);
     }
 
