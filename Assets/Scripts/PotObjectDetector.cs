@@ -50,24 +50,43 @@ public class PotObjectDetector : MonoBehaviour
             planter.TryPlant(detectedObject);
 
         PlantGrowth plantGrowth = GetComponentInParent<PlantGrowth>();
-        if (plantGrowth != null && plantGrowth.ApplyCare(detectedObject))
+        CareSupply careSupply = detectedObject.GetComponentInParent<CareSupply>();
+        if (careSupply == null)
+            careSupply = detectedObject.GetComponentInChildren<CareSupply>();
+
+        if (plantGrowth != null && careSupply != null
+            && !careSupply.IsBeingUsed && plantGrowth.CanApplyCare(detectedObject))
         {
-            // A successful watering or fertilising action uses up that item.
-            Debug.Log($"{detectedObject.name} replenished the plant.", detectedObject);
+            // Pause growth and prevent the tracked supply from snapping back during its animation.
+            plantGrowth.SetCareAnimationInProgress(true);
             ImageTracker imageTracker = FindAnyObjectByType<ImageTracker>();
             if (imageTracker != null)
                 imageTracker.ConsumePlaceable(detectedObject);
 
-            foreach (Renderer renderer in detectedObject.GetComponentsInChildren<Renderer>(true))
-                renderer.enabled = false;
-            foreach (Collider collider in detectedObject.GetComponentsInChildren<Collider>(true))
-                collider.enabled = false;
-
-            detectedObject.SetActive(false);
-            Destroy(detectedObject);
+            Vector3 pourTarget = plantGrowth.CarePourTargetPosition;
+            Bounds potBounds = plantGrowth.CarePotBounds;
+            careSupply.BeginUse(pourTarget, potBounds,
+                () => FinishCareSupplyUse(plantGrowth, detectedObject));
         }
 
         onObjectEntered.Invoke(detectedObject);
+    }
+
+    /// <summary>Refills the plant only after the supply has finished its pour animation.</summary>
+    private static void FinishCareSupplyUse(PlantGrowth plantGrowth, GameObject supplyObject)
+    {
+        if (plantGrowth != null)
+        {
+            plantGrowth.ApplyCare(supplyObject);
+            plantGrowth.SetCareAnimationInProgress(false);
+        }
+
+        if (supplyObject == null)
+            return;
+
+        Debug.Log($"{supplyObject.name} finished replenishing the plant.", supplyObject);
+        supplyObject.SetActive(false);
+        Destroy(supplyObject);
     }
 
     private void OnTriggerExit(Collider other)

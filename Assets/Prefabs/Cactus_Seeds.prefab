@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 8395374155661660925}
   - component: {fileID: 4268470107898468345}
   - component: {fileID: 2410392949034331158}
+  - component: {fileID: 813000000000000012}
   m_Layer: 0
   m_Name: Cactus_Seeds
   m_TagString: Untagged
@@ -104,6 +105,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2602fd8a92900f44e8caf50c837be916, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GrabObject
+--- !u!114 &813000000000000012
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8035160745926390568}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c31f9d7a8b2e4f65a0d1c9b743e82650, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::PlantSeed
+  plantSpecies: 1
 --- !u!64 &2410392949034331158
 MeshCollider:
   m_ObjectHideFlags: 0

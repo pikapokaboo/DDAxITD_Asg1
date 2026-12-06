@@ -1,4 +1,5 @@
-using System;
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -7,6 +8,10 @@ using UnityEngine;
 /// </summary>
 public class BasePotSeedPlanter : MonoBehaviour
 {
+    private const float SeedPlantAnimationDuration = 0.55f;
+    private const float SeedSinkDistance = 0.25f;
+    private const float FirstSproutStartSize = 0.05f;
+
     [Header("Game time")]
     [Tooltip("Real-time seconds that make up one in-game day.")]
     [SerializeField, Min(0.1f)] private float secondsPerGameDay = 30f;
@@ -49,7 +54,7 @@ public class BasePotSeedPlanter : MonoBehaviour
     private bool hasPlanted;
 
     /// <summary>
-    /// Checks the item's name, creates its first plant stage, then removes the used seed and empty pot.
+    /// Checks the seed marker, creates its first plant stage, and animates the seed into the pot.
     /// </summary>
     public void TryPlant(GameObject detectedObject)
     {
@@ -59,14 +64,17 @@ public class BasePotSeedPlanter : MonoBehaviour
         // Use the draggable root because the trigger may have touched a child collider.
         GrabObject grabObject = detectedObject.GetComponentInParent<GrabObject>();
         GameObject seed = grabObject != null ? grabObject.gameObject : detectedObject;
-        string seedName = seed.name.Replace("(Clone)", string.Empty).Trim();
+        // The component identifies the seed type even if a duplicate has a different name.
+        PlantSeed seedMarker = seed.GetComponentInParent<PlantSeed>();
+        if (seedMarker == null)
+            seedMarker = seed.GetComponentInChildren<PlantSeed>();
 
-        if (!TryGetGrowthProfile(seedName, out GrowthProfile profile))
+        if (seedMarker == null || !TryGetGrowthProfile(seedMarker.Species, out GrowthProfile profile))
             return;
 
         if (profile.stage1 == null)
         {
-            Debug.LogWarning($"No stage-one prefab is assigned for seed '{seedName}'.", this);
+            Debug.LogWarning($"No stage-one prefab is assigned for {seedMarker.Species} seeds.", this);
             return;
         }
 
@@ -80,19 +88,134 @@ public class BasePotSeedPlanter : MonoBehaviour
         Vector3 localScale = oldPot.localScale;
         int siblingIndex = oldPot.GetSiblingIndex();
 
-        // Create the first visual stage and copy the pot's transform values.
+        // Create the first plant stage in the base pot's position.
         GameObject plant = Instantiate(profile.stage1, oldParent, false);
         plant.transform.localPosition = localPosition;
         plant.transform.localRotation = localRotation;
         plant.transform.localScale = localScale;
         plant.transform.SetSiblingIndex(siblingIndex);
+        // Prevent either object from being dragged or triggering care during the animation.
+        GrabObject seedGrab = seed.GetComponent<GrabObject>();
+        if (seedGrab != null)
+            seedGrab.enabled = false;
+        foreach (Collider collider in seed.GetComponentsInChildren<Collider>(true))
+            collider.enabled = false;
+
+        StartCoroutine(AnimateSeedPlanting(seed, plant, oldPot, profile));
+    }
+
+    /// <summary>
+    /// Sinks the seed while the first plant model sprouts from the soil.
+    /// </summary>
+    private IEnumerator AnimateSeedPlanting(GameObject seed, GameObject plant,
+        Transform oldPot, GrowthProfile profile)
+    {
+        Renderer[] plantPotRenderers = plant.GetComponents<Renderer>();
+        foreach (Renderer renderer in plantPotRenderers)
+            renderer.enabled = false;
+
+        Collider[] plantColliders = plant.GetComponentsInChildren<Collider>(true);
+        foreach (Collider collider in plantColliders)
+            collider.enabled = false;
+
+        GrabObject plantGrab = plant.GetComponent<GrabObject>();
+        if (plantGrab != null)
+            plantGrab.enabled = false;
+
+        SproutPose[] sproutPoses = FindSproutRoots(plant.transform);
+        foreach (SproutPose sprout in sproutPoses)
+        {
+            sprout.transform.localPosition = sprout.startPosition + Vector3.down * SeedSinkDistance;
+            sprout.transform.localScale = sprout.startScale * FirstSproutStartSize;
+        }
+
+        Vector3 seedStartPosition = seed.transform.position;
+        Vector3 seedStartScale = seed.transform.localScale;
+        float animationTime = 0f;
+
+        while (animationTime < SeedPlantAnimationDuration)
+        {
+            animationTime += Time.deltaTime;
+            float progress = Mathf.SmoothStep(0f, 1f,
+                Mathf.Clamp01(animationTime / SeedPlantAnimationDuration));
+
+            // The seed disappears into the soil as the new plant grows upward.
+            seed.transform.position = seedStartPosition + Vector3.down * SeedSinkDistance * progress;
+            seed.transform.localScale = Vector3.Lerp(seedStartScale, Vector3.zero, progress);
+
+            foreach (SproutPose sprout in sproutPoses)
+            {
+                sprout.transform.localPosition = Vector3.Lerp(
+                    sprout.startPosition + Vector3.down * SeedSinkDistance,
+                    sprout.startPosition,
+                    progress);
+                sprout.transform.localScale = Vector3.Lerp(
+                    sprout.startScale * FirstSproutStartSize,
+                    sprout.startScale,
+                    progress);
+            }
+
+            yield return null;
+        }
+
+        // Reveal the new pot after the sprout animation so the two pots do not overlap.
+        foreach (Renderer renderer in plantPotRenderers)
+            renderer.enabled = true;
+        foreach (Collider collider in plantColliders)
+            collider.enabled = true;
+
+        AddPlantBehaviours(plant, oldPot, profile);
+
+        // Keep consumed tracked seeds from respawning in this session.
+        ImageTracker imageTracker = FindAnyObjectByType<ImageTracker>();
+        if (imageTracker != null)
+            imageTracker.ConsumePlaceable(seed);
+
+        seed.SetActive(false);
+        Destroy(seed);
+        Destroy(oldPot.gameObject);
+    }
+
+    /// <summary>
+    /// Finds top-level plant model objects, leaving the pot and trigger alone.
+    /// </summary>
+    private static SproutPose[] FindSproutRoots(Transform plantRoot)
+    {
+        List<Transform> sproutRoots = new List<Transform>();
+        foreach (Renderer renderer in plantRoot.GetComponentsInChildren<Renderer>(true))
+        {
+            if (renderer.transform == plantRoot || renderer.GetComponent<TextMesh>() != null)
+                continue;
+
+            Transform sproutRoot = renderer.transform;
+            while (sproutRoot.parent != null && sproutRoot.parent != plantRoot)
+                sproutRoot = sproutRoot.parent;
+
+            if (sproutRoot.parent != plantRoot
+                || sproutRoot.GetComponentInChildren<PotObjectDetector>(true) != null
+                || sproutRoot.GetComponentInChildren<TextMesh>(true) != null
+                || sproutRoots.Contains(sproutRoot))
+                continue;
+
+            sproutRoots.Add(sproutRoot);
+        }
+
+        SproutPose[] poses = new SproutPose[sproutRoots.Count];
+        for (int i = 0; i < sproutRoots.Count; i++)
+            poses[i] = new SproutPose(sproutRoots[i]);
+
+        return poses;
+    }
+
+    /// <summary>Adds the growth or harvest behavior after planting finishes.</summary>
+    private void AddPlantBehaviours(GameObject plant, Transform oldPot, GrowthProfile profile)
+    {
         if (profile.stage2 != null)
         {
             if (plant.GetComponent<GrabObject>() == null)
                 plant.AddComponent<GrabObject>();
 
             Transform timerLocation = oldPot.Find("Timer Location");
-            // Pass the chosen plant type's growth, care, and timer settings to its component.
             plant.AddComponent<PlantGrowth>().Configure(
                 profile.stage2,
                 profile.stage3,
@@ -109,28 +232,14 @@ public class BasePotSeedPlanter : MonoBehaviour
         {
             plant.AddComponent<PlantHarvestable>().Configure(profile.species);
         }
-
-        // Tell the AR tracker not to respawn the used seed.
-        ImageTracker imageTracker = FindAnyObjectByType<ImageTracker>();
-        if (imageTracker != null)
-            imageTracker.ConsumePlaceable(seed);
-
-        // Hide the seed immediately so it cannot be grabbed again this frame.
-        foreach (Renderer renderer in seed.GetComponentsInChildren<Renderer>(true))
-            renderer.enabled = false;
-        foreach (Collider collider in seed.GetComponentsInChildren<Collider>(true))
-            collider.enabled = false;
-        seed.SetActive(false);
-        Destroy(seed);
-        Destroy(gameObject);
     }
 
     /// <summary>
-    /// Selects stage prefabs and care rates based on the seed item's name.
+    /// Selects stage prefabs and care rates based on the seed's Inspector setting.
     /// </summary>
-    private bool TryGetGrowthProfile(string seedName, out GrowthProfile profile)
+    private bool TryGetGrowthProfile(PlantSpecies species, out GrowthProfile profile)
     {
-        if (string.Equals(seedName, "Banana_Seeds", StringComparison.OrdinalIgnoreCase))
+        if (species == PlantSpecies.Banana)
         {
             profile = new GrowthProfile(bananaStage1Prefab, bananaStage2Prefab, bananaStage3Prefab,
                 bananaStage1To2Days, bananaStage2To3Days,
@@ -138,7 +247,7 @@ public class BasePotSeedPlanter : MonoBehaviour
             return true;
         }
 
-        if (string.Equals(seedName, "Cactus_Seeds", StringComparison.OrdinalIgnoreCase))
+        if (species == PlantSpecies.Cactus)
         {
             profile = new GrowthProfile(cactusStage1Prefab, cactusStage2Prefab, cactusStage3Prefab,
                 cactusStage1To2Days, cactusStage2To3Days,
@@ -146,7 +255,7 @@ public class BasePotSeedPlanter : MonoBehaviour
             return true;
         }
 
-        if (string.Equals(seedName, "Chili_Seeds", StringComparison.OrdinalIgnoreCase))
+        if (species == PlantSpecies.Chili)
         {
             profile = new GrowthProfile(chiliStage1Prefab, chiliStage2Prefab, chiliStage3Prefab,
                 chiliStage1To2Days, chiliStage2To3Days,
@@ -156,6 +265,21 @@ public class BasePotSeedPlanter : MonoBehaviour
 
         profile = default;
         return false;
+    }
+
+    /// <summary>Stores a plant model's original position and scale during its sprout.</summary>
+    private readonly struct SproutPose
+    {
+        public readonly Transform transform;
+        public readonly Vector3 startPosition;
+        public readonly Vector3 startScale;
+
+        public SproutPose(Transform sproutTransform)
+        {
+            transform = sproutTransform;
+            startPosition = sproutTransform.localPosition;
+            startScale = sproutTransform.localScale;
+        }
     }
 
     /// <summary>

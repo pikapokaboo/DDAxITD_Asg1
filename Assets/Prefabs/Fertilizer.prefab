@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 3709219769973013857}
   - component: {fileID: 53573723517290693}
   - component: {fileID: 3595358569756765868}
+  - component: {fileID: 813000000000000002}
   m_Layer: 0
   m_Name: Fertilizer
   m_TagString: Untagged
@@ -32,7 +33,8 @@ Transform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1.2, y: 3.6000001, z: 1.2}
   m_ConstrainProportionsScale: 1
-  m_Children: []
+  m_Children:
+  - {fileID: 8435560311302172592}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!33 &1485410468977183147
@@ -102,7 +104,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2602fd8a92900f44e8caf50c837be916, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::GrabObject
 --- !u!64 &3595358569756765868
 MeshCollider:
@@ -126,3 +128,48 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 5302568919011541938, guid: 587dfb0539e504942891f9d441fa0d8f, type: 3}
+--- !u!114 &813000000000000002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2916423575658781876}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a9b3c6d2e1f4a5b8c0d9e6f12345678, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::CareSupply
+  supplyType: 1
+  pourFromPosition: {fileID: 8435560311302172592}
+--- !u!1 &7442844343479395233
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8435560311302172592}
+  m_Layer: 0
+  m_Name: Fertilizer Pour From Pos
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8435560311302172592
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7442844343479395233}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.7071068, y: 0.00000011920929, z: -0.00000011920929, w: 0.7071068}
+  m_LocalPosition: {x: 0.21000002, y: 0, z: -0.122999996}
+  m_LocalScale: {x: 0.8333333, y: 0.8333333, z: 0.2777778}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2536343968976143886}
+  m_LocalEulerAnglesHint: {x: 90, y: 0, z: 0}

@@ -132,7 +132,18 @@ public class ImageTracker : MonoBehaviour
         // Use its name as a fallback to find the matching tracked item.
         if (consumedName == null)
         {
-            string candidateName = placeable.name.Replace("(Clone)", string.Empty).Trim();
+            // A copied supply keeps its type marker even when Unity changes its name.
+            CareSupply supply = placeable.GetComponentInParent<CareSupply>();
+            if (supply == null)
+                supply = placeable.GetComponentInChildren<CareSupply>();
+
+            PlantSeed seed = placeable.GetComponentInParent<PlantSeed>();
+            if (seed == null)
+                seed = placeable.GetComponentInChildren<PlantSeed>();
+
+            string candidateName = supply != null ? supply.TrackedPrefabName
+                : seed != null ? seed.TrackedPrefabName
+                : RemoveUnityDuplicateSuffixes(placeable.name);
             if (spawnedPrefabs.ContainsKey(candidateName))
                 consumedName = candidateName;
         }
@@ -154,5 +165,42 @@ public class ImageTracker : MonoBehaviour
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Removes Unity's clone and duplicate-number suffixes to find the original prefab name.
+    /// </summary>
+    private static string RemoveUnityDuplicateSuffixes(string objectName)
+    {
+        string cleanName = objectName.Trim();
+        bool removedSuffix;
+
+        do
+        {
+            removedSuffix = false;
+
+            if (cleanName.EndsWith("(Clone)", System.StringComparison.OrdinalIgnoreCase))
+            {
+                cleanName = cleanName.Substring(0, cleanName.Length - "(Clone)".Length).TrimEnd();
+                removedSuffix = true;
+            }
+            else if (cleanName.EndsWith(")", System.StringComparison.Ordinal))
+            {
+                int suffixStart = cleanName.LastIndexOf('(');
+                if (suffixStart >= 0)
+                {
+                    string copyNumber = cleanName.Substring(suffixStart + 1,
+                        cleanName.Length - suffixStart - 2);
+                    if (int.TryParse(copyNumber, out _))
+                    {
+                        cleanName = cleanName.Substring(0, suffixStart).TrimEnd();
+                        removedSuffix = true;
+                    }
+                }
+            }
+        }
+        while (removedSuffix);
+
+        return cleanName;
     }
 }
