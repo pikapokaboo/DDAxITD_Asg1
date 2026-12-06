@@ -78,29 +78,38 @@ public class ImageTracker : MonoBehaviour
     /// </summary>
     private void UpdateImage(ARTrackedImage trackedImage)
     {
-        if(trackedImage != null)
+        if (trackedImage != null)
         {
             string imageName = trackedImage.referenceImage.name;
+
             if (consumedPlaceables.Contains(imageName))
                 return;
 
             if (!spawnedPrefabs.TryGetValue(imageName, out GameObject spawnedPrefab) || spawnedPrefab == null)
                 return;
 
-            if (trackedImage.trackingState == TrackingState.Limited || trackedImage.trackingState == TrackingState.None)
+            // Check whether the object has been picked up
+            GrabObject grabObject = spawnedPrefab.GetComponent<GrabObject>();
+
+            if (grabObject != null && grabObject.isPickedUp)
+                return;
+
+            if (trackedImage.trackingState == TrackingState.Limited ||
+                trackedImage.trackingState == TrackingState.None)
             {
-                // Detach and hide the object so it no longer follows a lost image.
                 spawnedPrefab.transform.SetParent(null);
                 spawnedPrefab.SetActive(false);
             }
             else if (trackedImage.trackingState == TrackingState.Tracking)
             {
                 Debug.Log(trackedImage.gameObject.name + " is being tracked.");
-                    // Attach it to the image so it moves with the AR marker.
-                if(spawnedPrefab.transform.parent != trackedImage.transform)
+
+                if (spawnedPrefab.transform.parent != trackedImage.transform)
                 {
                     Debug.Log("Enabling associated content: " + spawnedPrefab.name);
+
                     spawnedPrefab.transform.SetParent(trackedImage.transform);
+
                     spawnedPrefab.transform.localPosition = spawnedObjects[spawnedPrefab].transform.localPosition;
                     spawnedPrefab.transform.localRotation = spawnedObjects[spawnedPrefab].transform.localRotation;
 

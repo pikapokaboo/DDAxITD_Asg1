@@ -40,19 +40,28 @@ public class GrabObject : MonoBehaviour
             isDragging = false;
     }
 
-    private void TryBeginDrag(Vector2 screenPosition)
+    public bool isPickedUp = false;
+    
+    public void PickUp()
     {
+        isPickedUp = true;
+    }
+
+    private void TryBeginDrag(Vector2 screenPosition)
+    {   
         Ray ray = arCamera.ScreenPointToRay(screenPosition);
         if (!Physics.Raycast(ray, out RaycastHit hit, Mathf.Infinity,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
             || hit.transform.GetComponentInParent<GrabObject>() != this)
             return;
 
+        PickUp();
         // Record the pointer's starting plane and offset so the object stays
         // at the same depth and keeps its original position under the pointer.
         dragPlane = new Plane(-arCamera.transform.forward, hit.point);
         grabOffset = transform.position - hit.point;
         isDragging = true;
+        
     }
 
     private void Drag(Vector2 screenPosition)
