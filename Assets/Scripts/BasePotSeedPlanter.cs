@@ -2,15 +2,17 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// Turns the base pot into the matching planted stage when a seed is dropped into it.
-/// Place this only on the Base_Pot prefab.
+/// Replaces the empty base pot with the correct plant when a matching seed enters its trigger.
+/// Add this component to the Base_Pot prefab.
 /// </summary>
 public class BasePotSeedPlanter : MonoBehaviour
 {
     [Header("Game time")]
+    [Tooltip("Real-time seconds that make up one in-game day.")]
     [SerializeField, Min(0.1f)] private float secondsPerGameDay = 30f;
 
     [Header("Stage prefabs")]
+    [Tooltip("Visual prefabs used as the plant grows. Each seed type needs its matching stages.")]
     [SerializeField] private GameObject bananaStage1Prefab;
     [SerializeField] private GameObject bananaStage2Prefab;
     [SerializeField] private GameObject bananaStage3Prefab;
@@ -22,6 +24,7 @@ public class BasePotSeedPlanter : MonoBehaviour
     [SerializeField] private GameObject chiliStage3Prefab;
 
     [Header("Days from one visual stage to the next")]
+    [Tooltip("Growth time is measured in in-game days, using the game-time setting above.")]
     [SerializeField, Min(0.01f)] private float bananaStage1To2Days = 120f;
     [SerializeField, Min(0.01f)] private float bananaStage2To3Days = 240f;
     [SerializeField, Min(0.01f)] private float cactusStage1To2Days = 365f;
@@ -30,21 +33,30 @@ public class BasePotSeedPlanter : MonoBehaviour
     [SerializeField, Min(0.01f)] private float chiliStage2To3Days = 75f;
 
     [Header("Care intervals (game days per refill)")]
+    [Tooltip("How many in-game days a full water reserve lasts. Larger values mean less frequent watering.")]
     [SerializeField, Min(1f)] private float bananaWaterDaysPerRefill = 28f;
+    [Tooltip("How many in-game days a full fertiliser reserve lasts. Larger values mean less frequent fertilising.")]
     [SerializeField, Min(1f)] private float bananaFertiliserDaysPerRefill = 56f;
+    [Tooltip("Cacti use water more slowly than the other plants.")]
     [SerializeField, Min(1f)] private float cactusWaterDaysPerRefill = 120f;
+    [Tooltip("How many in-game days a full fertiliser reserve lasts for a cactus.")]
     [SerializeField, Min(1f)] private float cactusFertiliserDaysPerRefill = 90f;
+    [Tooltip("How many in-game days a full water reserve lasts for a chili plant.")]
     [SerializeField, Min(1f)] private float chiliWaterDaysPerRefill = 18f;
+    [Tooltip("How many in-game days a full fertiliser reserve lasts for a chili plant.")]
     [SerializeField, Min(1f)] private float chiliFertiliserDaysPerRefill = 32f;
 
     private bool hasPlanted;
 
+    /// <summary>
+    /// Checks the item's name, creates its first plant stage, then removes the used seed and empty pot.
+    /// </summary>
     public void TryPlant(GameObject detectedObject)
     {
         if (hasPlanted || detectedObject == null)
             return;
 
-        // Use the draggable object's root when the collider belongs to a child.
+        // Use the draggable root because the trigger may have touched a child collider.
         GrabObject grabObject = detectedObject.GetComponentInParent<GrabObject>();
         GameObject seed = grabObject != null ? grabObject.gameObject : detectedObject;
         string seedName = seed.name.Replace("(Clone)", string.Empty).Trim();
@@ -60,6 +72,7 @@ public class BasePotSeedPlanter : MonoBehaviour
 
         hasPlanted = true;
 
+        // Remember the pot's placement so the plant replaces it in the same spot.
         Transform oldPot = transform;
         Transform oldParent = oldPot.parent;
         Vector3 localPosition = oldPot.localPosition;
@@ -67,6 +80,7 @@ public class BasePotSeedPlanter : MonoBehaviour
         Vector3 localScale = oldPot.localScale;
         int siblingIndex = oldPot.GetSiblingIndex();
 
+        // Create the first visual stage and copy the pot's transform values.
         GameObject plant = Instantiate(profile.stage1, oldParent, false);
         plant.transform.localPosition = localPosition;
         plant.transform.localRotation = localRotation;
@@ -78,6 +92,7 @@ public class BasePotSeedPlanter : MonoBehaviour
                 plant.AddComponent<GrabObject>();
 
             Transform timerLocation = oldPot.Find("Timer Location");
+            // Pass the chosen plant type's growth, care, and timer settings to its component.
             plant.AddComponent<PlantGrowth>().Configure(
                 profile.stage2,
                 profile.stage3,
@@ -95,12 +110,12 @@ public class BasePotSeedPlanter : MonoBehaviour
             plant.AddComponent<PlantHarvestable>().Configure(profile.species);
         }
 
-        // Consume the seed and replace this pot with the plant's stage-one prefab.
+        // Tell the AR tracker not to respawn the used seed.
         ImageTracker imageTracker = FindAnyObjectByType<ImageTracker>();
         if (imageTracker != null)
             imageTracker.ConsumePlaceable(seed);
 
-        // Hide the packet immediately, then remove its GameObject at frame end.
+        // Hide the seed immediately so it cannot be grabbed again this frame.
         foreach (Renderer renderer in seed.GetComponentsInChildren<Renderer>(true))
             renderer.enabled = false;
         foreach (Collider collider in seed.GetComponentsInChildren<Collider>(true))
@@ -110,6 +125,9 @@ public class BasePotSeedPlanter : MonoBehaviour
         Destroy(gameObject);
     }
 
+    /// <summary>
+    /// Selects stage prefabs and care rates based on the seed item's name.
+    /// </summary>
     private bool TryGetGrowthProfile(string seedName, out GrowthProfile profile)
     {
         if (string.Equals(seedName, "Banana_Seeds", StringComparison.OrdinalIgnoreCase))
@@ -140,6 +158,9 @@ public class BasePotSeedPlanter : MonoBehaviour
         return false;
     }
 
+    /// <summary>
+    /// Keeps all settings for one plant type together after it is selected.
+    /// </summary>
     private struct GrowthProfile
     {
         public readonly GameObject stage1;

@@ -2,6 +2,9 @@
 using UnityEditor;
 using UnityEngine;
 
+/// <summary>
+/// Draws a temporary timer sample above the Base Pot in the Scene view only.
+/// </summary>
 [CustomEditor(typeof(BasePotSeedPlanter))]
 public class BasePotTimerPreviewEditor : Editor
 {
@@ -37,6 +40,7 @@ public class BasePotTimerPreviewEditor : Editor
 
     private void UpdatePreview()
     {
+        // Never show or save this sample while the game is running.
         if (EditorApplication.isPlaying || target == null)
         {
             SetPreviewVisible(false);
@@ -88,6 +92,7 @@ public class BasePotTimerPreviewEditor : Editor
         previewParent = location;
         previewObject = new GameObject("Timer Preview")
         {
+            // Unity removes this editor-only object instead of saving it in the scene or prefab.
             hideFlags = HideFlags.HideAndDontSave
         };
         previewObject.transform.SetParent(location, false);

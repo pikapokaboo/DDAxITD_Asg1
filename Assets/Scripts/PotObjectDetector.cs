@@ -2,8 +2,8 @@ using UnityEngine;
 using UnityEngine.Events;
 
 /// <summary>
-/// Detects objects entering or leaving the trigger volume above a pot.
-/// Attach to a child trigger object under the pot and size its BoxCollider over the opening.
+/// Detects items placed inside a pot so seeds can be planted and plants can be cared for.
+/// Attach this to the pot's trigger child and size its BoxCollider to cover the pot opening.
 /// </summary>
 [RequireComponent(typeof(BoxCollider), typeof(Rigidbody))]
 public class PotObjectDetector : MonoBehaviour
@@ -11,15 +11,20 @@ public class PotObjectDetector : MonoBehaviour
     [System.Serializable]
     public class ObjectEvent : UnityEvent<GameObject> { }
 
+    [Header("Optional trigger events")]
+    [Tooltip("Called after an item enters the pot trigger.")]
     [SerializeField] private ObjectEvent onObjectEntered = new ObjectEvent();
+    [Tooltip("Called after an item leaves the pot trigger.")]
     [SerializeField] private ObjectEvent onObjectExited = new ObjectEvent();
 
     private void Awake()
     {
+        // Mark the box as a trigger so it detects items without physically blocking them.
         BoxCollider trigger = GetComponent<BoxCollider>();
         trigger.isTrigger = true;
 
-        // A Rigidbody on either side is needed for Unity trigger callbacks.
+        // Unity needs a Rigidbody for trigger callbacks. Keeping it kinematic
+        // makes sure the trigger does not fall or push other objects.
         Rigidbody body = GetComponent<Rigidbody>();
         body.isKinematic = true;
         body.useGravity = false;
@@ -27,6 +32,8 @@ public class PotObjectDetector : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
+        // Colliders may be on a child. Use the draggable root when available
+        // so item names and one-use consumption work on the whole item.
         GrabObject draggable = other.GetComponentInParent<GrabObject>();
         GameObject detectedObject = draggable != null
             ? draggable.gameObject
@@ -45,6 +52,7 @@ public class PotObjectDetector : MonoBehaviour
         PlantGrowth plantGrowth = GetComponentInParent<PlantGrowth>();
         if (plantGrowth != null && plantGrowth.ApplyCare(detectedObject))
         {
+            // A successful watering or fertilising action uses up that item.
             Debug.Log($"{detectedObject.name} replenished the plant.", detectedObject);
             ImageTracker imageTracker = FindAnyObjectByType<ImageTracker>();
             if (imageTracker != null)

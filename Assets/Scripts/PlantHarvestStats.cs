@@ -1,5 +1,8 @@
 using UnityEngine;
 
+/// <summary>
+/// The plant types whose harvest totals are counted separately.
+/// </summary>
 public enum PlantSpecies
 {
     Banana,
@@ -8,14 +11,20 @@ public enum PlantSpecies
 }
 
 /// <summary>
-/// Runtime-only harvest totals. These values are intentionally not saved.
+/// Runtime-only harvest totals. The values are kept in memory and are not saved.
 /// </summary>
 public static class PlantHarvestStats
 {
+    /// <summary>The number of banana plants harvested this Play session.</summary>
     public static int BananasHarvested { get; private set; }
+
+    /// <summary>The number of cactus plants harvested this Play session.</summary>
     public static int CactiHarvested { get; private set; }
+
+    /// <summary>The number of chili plants harvested this Play session.</summary>
     public static int ChiliesHarvested { get; private set; }
 
+    /// <summary>Adds one to the total for the harvested plant type.</summary>
     public static void RecordHarvest(PlantSpecies species)
     {
         switch (species)
@@ -32,6 +41,7 @@ public static class PlantHarvestStats
         }
     }
 
+    /// <summary>Clears all harvest totals.</summary>
     public static void Reset()
     {
         BananasHarvested = 0;
@@ -39,6 +49,7 @@ public static class PlantHarvestStats
         ChiliesHarvested = 0;
     }
 
+    // Also clear the totals at Play start, including when Unity disables domain reload.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetAtPlayStart()
     {

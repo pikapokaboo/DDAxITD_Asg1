@@ -2,28 +2,36 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// Advances one planted object to its next visual prefab after a number of game days.
-/// Configured by BasePotSeedPlanter when it creates stage one.
+/// Tracks a plant's growth timer and hidden water/fertiliser reserves.
+/// Growth pauses when either reserve runs out and resumes after the matching item is used.
 /// </summary>
 public class PlantGrowth : MonoBehaviour
 {
+    // Prefabs and timers for the next one or two visual stages.
     private GameObject nextStagePrefab;
     private GameObject stageAfterNextPrefab;
     private float secondsPerGameDay;
     private float daysUntilNextStage;
     private float daysUntilFollowingStage;
+    // A full reserve lasts this many in-game days before it must be refilled.
     private float waterDaysPerRefill;
     private float fertiliserDaysPerRefill;
     private PlantSpecies species;
+
+    // These private values are the plant's hidden supplies (1 = full, 0 = empty).
     private float waterReserve = 1f;
     private float fertiliserReserve = 1f;
     private float elapsedGameDays;
     private bool hasAdvanced;
+    // The displayed timer follows the Timer Location on the original base pot.
     private Vector3 timerLocalPosition;
     private Quaternion timerLocalRotation;
     private TextMesh countdownText;
     private int lastDisplayedSecond = -1;
 
+    /// <summary>
+    /// Sets up growth, care intervals, and the timer location for this stage.
+    /// </summary>
     public void Configure(GameObject nextStage, GameObject stageAfterNext,
         float dayLengthSeconds, float daysToNextStage, float daysToFollowingStage,
         Vector3 timerPosition, Quaternion timerRotation,
@@ -51,10 +59,11 @@ public class PlantGrowth : MonoBehaviour
         if (hasAdvanced || nextStagePrefab == null)
             return;
 
+        // Convert this frame's real time into in-game days.
         float gameDaysPassed = Time.deltaTime / secondsPerGameDay;
         if (waterReserve > 0f && fertiliserReserve > 0f)
         {
-            // Only grow and consume supplies until the first reserve empties.
+            // Only grow for the part of this frame before the first supply empties.
             float activeDays = Mathf.Min(gameDaysPassed,
                 Mathf.Min(waterReserve * waterDaysPerRefill,
                     fertiliserReserve * fertiliserDaysPerRefill));
@@ -75,11 +84,16 @@ public class PlantGrowth : MonoBehaviour
             PlantGrowthTimerVisual.FaceCamera(countdownText.transform, Camera.main);
     }
 
+    /// <summary>
+    /// Refills the matching reserve when a watering can or fertilizer enters the pot.
+    /// Returns true when the item was useful and should be consumed.
+    /// </summary>
     public bool ApplyCare(GameObject item)
     {
         if (item == null)
             return false;
 
+        // Image-tracked objects have a "(Clone)" suffix while they are in the scene.
         string itemName = item.name.Replace("(Clone)", string.Empty).Trim();
         if (string.Equals(itemName, "WateringCan", StringComparison.OrdinalIgnoreCase))
         {
@@ -107,6 +121,7 @@ public class PlantGrowth : MonoBehaviour
 
     private void CreateCountdown()
     {
+        // The timer is a child so it moves with this plant as it is dragged.
         GameObject timerObject = new GameObject("Plant Growth Timer");
         timerObject.transform.SetParent(transform, false);
         timerObject.transform.localPosition = timerLocalPosition;
@@ -123,6 +138,7 @@ public class PlantGrowth : MonoBehaviour
         if (countdownText == null)
             return;
 
+        // Show the care request instead of a countdown whenever growth is paused.
         if (waterReserve <= 0f || fertiliserReserve <= 0f)
         {
             string careMessage = waterReserve <= 0f && fertiliserReserve <= 0f
@@ -153,6 +169,7 @@ public class PlantGrowth : MonoBehaviour
     {
         hasAdvanced = true;
 
+        // Replace this stage in the same place and keep the pot's current scale.
         Transform current = transform;
         GameObject nextStage = Instantiate(nextStagePrefab, current.parent, false);
         nextStage.transform.localPosition = current.localPosition;

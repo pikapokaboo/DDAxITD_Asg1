@@ -2,10 +2,11 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Final-stage plants are harvested by clicking or tapping them.
+/// Lets the player harvest a fully grown plant with a click or phone tap.
 /// </summary>
 public class PlantHarvestable : MonoBehaviour
 {
+    // Set by the planter so the right hidden harvest total is increased.
     private PlantSpecies species;
     private Camera inputCamera;
     private bool harvested;
@@ -31,6 +32,7 @@ public class PlantHarvestable : MonoBehaviour
             return;
 
         Ray ray = inputCamera.ScreenPointToRay(screenPosition);
+        // Plant models may not have colliders, so check their visible bounds instead.
         if (RayHitsPlantVisual(ray))
             Harvest();
     }
@@ -53,9 +55,13 @@ public class PlantHarvestable : MonoBehaviour
     {
         harvested = true;
         PlantHarvestStats.RecordHarvest(species);
+        // Harvesting removes the complete spawnable pot and plant object.
         Destroy(gameObject);
     }
 
+    /// <summary>
+    /// Reads a new touch or mouse press without starting a drag.
+    /// </summary>
     private static bool PointerPressedThisFrame(out Vector2 screenPosition)
     {
         if (Touchscreen.current != null

@@ -5,9 +5,11 @@ using UnityEngine;
 /// </summary>
 public static class PlantGrowthTimerVisual
 {
+    // Keep these shared values the same in the Scene preview and in Play Mode.
     public const float CharacterSize = 0.05f;
     public const int FontSize = 36;
 
+    /// <summary>Applies the common font, size, colour, alignment, and shadow settings.</summary>
     public static void Configure(TextMesh text)
     {
         text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -23,6 +25,9 @@ public static class PlantGrowthTimerVisual
         meshRenderer.receiveShadows = false;
     }
 
+    /// <summary>
+    /// Stops a scaled pot from making its timer text larger or smaller.
+    /// </summary>
     public static void KeepWorldScaleIndependentOfParent(Transform label)
     {
         Vector3 parentScale = label.parent != null ? label.parent.lossyScale : Vector3.one;
@@ -32,6 +37,7 @@ public static class PlantGrowthTimerVisual
             InverseScale(parentScale.z));
     }
 
+    /// <summary>Turns the label toward the camera so it can be read.</summary>
     public static void FaceCamera(Transform label, Camera camera)
     {
         if (camera != null)

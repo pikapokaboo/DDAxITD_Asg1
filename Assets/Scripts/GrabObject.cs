@@ -2,12 +2,18 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Drag this object's collider with the mouse in the Editor or a finger on a phone.
+/// Lets the player move this object with a mouse or a finger.
+/// Trigger colliders are ignored so pot triggers do not block picking up objects.
 /// </summary>
 public class GrabObject : MonoBehaviour
 {
+    // Cached camera used to turn the pointer's screen position into a world ray.
     private Camera arCamera;
+
+    // A flat plane keeps the object at the same depth while it is dragged.
     private Plane dragPlane;
+
+    // Keeps the object from jumping so its centre snaps to the pointer.
     private Vector3 grabOffset;
     private bool isDragging;
 
@@ -42,7 +48,8 @@ public class GrabObject : MonoBehaviour
             || hit.transform.GetComponentInParent<GrabObject>() != this)
             return;
 
-        // Keep the object at its current depth while moving it across the screen.
+        // Record the pointer's starting plane and offset so the object stays
+        // at the same depth and keeps its original position under the pointer.
         dragPlane = new Plane(-arCamera.transform.forward, hit.point);
         grabOffset = transform.position - hit.point;
         isDragging = true;
@@ -51,10 +58,14 @@ public class GrabObject : MonoBehaviour
     private void Drag(Vector2 screenPosition)
     {
         Ray ray = arCamera.ScreenPointToRay(screenPosition);
+        // Move only when the pointer ray reaches the plane chosen at drag start.
         if (dragPlane.Raycast(ray, out float distance))
             transform.position = ray.GetPoint(distance) + grabOffset;
     }
 
+    /// <summary>
+    /// Reads either the phone touch or the editor mouse and reports its state.
+    /// </summary>
     private static bool TryGetPointer(out Vector2 position, out bool pressed, out bool justPressed)
     {
         // Touch takes priority on a phone; mouse supports PC testing in the Editor.
