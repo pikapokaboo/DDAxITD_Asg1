@@ -2,153 +2,139 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 /// <summary>
-/// Tracks a plant's growth timer and hidden water/fertiliser reserves.
-/// Growth pauses when either reserve runs out and resumes after the matching item is used.
+/// Shows one planted pot in the world and keeps it matched to its PlantState.
+/// The Garden Manager moves the state forward in time. This component reacts by:
+/// - updating the floating label (countdown, care needed, time left before death),
+/// - swapping to the next stage or the dead model with an animation,
+/// - accepting water and fertiliser,
+/// - harvesting a fully grown plant, or clearing a dead one back to an empty pot, when tapped.
+/// Added automatically when a seed is planted or a saved plant is restored.
 /// </summary>
 public class PlantGrowth : MonoBehaviour
 {
+    // Growing: the old plant sinks, then the next stage sprouts.
     private const float OldPlantSinkDuration = 0.25f;
     private const float NewPlantSproutDuration = 0.4f;
     private const float PlantSinkDistance = 0.2f;
     private const float NewPlantStartSize = 0.05f;
 
-    // Prefabs and timers for the next one or two visual stages.
-    private GameObject nextStagePrefab;
-    private GameObject stageAfterNextPrefab;
-    private float secondsPerGameDay;
-    private float daysUntilNextStage;
-    private float daysUntilFollowingStage;
-    // A full reserve lasts this many in-game days before it must be refilled.
-    private float waterDaysPerRefill;
-    private float fertiliserDaysPerRefill;
-    private PlantSpecies species;
+    // Dying: the healthy plant sags and leans over, then the dead model settles into place.
+    private const float WiltDuration = 1.2f;
+    private const float DeadSettleDuration = 0.5f;
+    private const float WiltLeanDegrees = 12f;
+    private static readonly Vector3 WiltSquash = new Vector3(1.1f, 0.7f, 1.1f);
 
-    // These private values are the plant's hidden supplies (1 = full, 0 = empty).
-    private float waterReserve = 1f;
-    private float fertiliserReserve = 1f;
-    private float elapsedGameDays;
-    private bool hasAdvanced;
-    // Stops growth from changing stages while a supply is being poured.
-    private bool careAnimationInProgress;
-    // The displayed timer follows the Timer Location on the original base pot.
-    private Vector3 timerLocalPosition;
-    private Quaternion timerLocalRotation;
-    private TextMesh countdownText;
-    private int lastDisplayedSecond = -1;
+    private static readonly Color NormalLabelColour = Color.white;
+    private static readonly Color WarningLabelColour = new Color(1f, 0.45f, 0.4f);
+
+    private PlantState state;
+    private PlantCareRules rules;
+    // The stage and condition this object's model shows. The state may run ahead of it,
+    // for example after time away, and the model then catches up one animation at a time.
+    private int shownStage;
+    private bool showsDeadModel;
+    private bool isChangingModel;
+    private TextMesh label;
+    private Camera mainCamera;
+
+    /// <summary>The data this plant object displays.</summary>
+    public PlantState State => state;
+
+    private enum ModelChange { Grow, Wilt, ClearToEmptyPot }
 
     /// <summary>
-    /// Sets up growth, care intervals, and the timer location for this stage.
+    /// Turns a stage prefab instance into a live plant that shows the given state.
     /// </summary>
-    public void Configure(GameObject nextStage, GameObject stageAfterNext,
-        float dayLengthSeconds, float daysToNextStage, float daysToFollowingStage,
-        Vector3 timerPosition, Quaternion timerRotation,
-        float waterIntervalDays, float fertiliserIntervalDays,
-        PlantSpecies plantSpecies,
-        float initialWaterReserve = 1f, float initialFertiliserReserve = 1f)
+    public static PlantGrowth AttachTo(GameObject plantObject, PlantState plantState,
+        int shownStage, bool showsDeadModel)
     {
-        nextStagePrefab = nextStage;
-        stageAfterNextPrefab = stageAfterNext;
-        secondsPerGameDay = Mathf.Max(0.1f, dayLengthSeconds);
-        daysUntilNextStage = Mathf.Max(0.01f, daysToNextStage);
-        daysUntilFollowingStage = Mathf.Max(0.01f, daysToFollowingStage);
-        timerLocalPosition = timerPosition;
-        timerLocalRotation = timerRotation;
-        waterDaysPerRefill = Mathf.Max(1f, waterIntervalDays);
-        fertiliserDaysPerRefill = Mathf.Max(1f, fertiliserIntervalDays);
-        species = plantSpecies;
-        waterReserve = Mathf.Clamp01(initialWaterReserve);
-        fertiliserReserve = Mathf.Clamp01(initialFertiliserReserve);
-        CreateCountdown();
+        // Only growing plants can be dragged. Fully grown and dead plants are tapped instead.
+        bool canBeDragged = !showsDeadModel && shownStage < PlantState.FinalStage;
+        if (canBeDragged && plantObject.GetComponent<GrabObject>() == null)
+            plantObject.AddComponent<GrabObject>();
+
+        PlantGrowth plant = plantObject.AddComponent<PlantGrowth>();
+        plant.state = plantState;
+        plant.rules = GardenManager.Instance.GetRules(plantState.species);
+        plant.shownStage = shownStage;
+        plant.showsDeadModel = showsDeadModel;
+        plant.CreateLabel();
+        plant.UpdateLabel();
+        return plant;
     }
 
     private void Update()
     {
-        if (hasAdvanced || nextStagePrefab == null)
+        if (state == null || isChangingModel)
             return;
 
-        if (careAnimationInProgress)
-            return;
-
-        // Convert this frame's real time into in-game days.
-        float gameDaysPassed = Time.deltaTime / secondsPerGameDay;
-        if (waterReserve > 0f && fertiliserReserve > 0f)
+        if (ModelIsBehindState())
         {
-            // Only grow for the part of this frame before the first supply empties.
-            float activeDays = Mathf.Min(gameDaysPassed,
-                Mathf.Min(waterReserve * waterDaysPerRefill,
-                    fertiliserReserve * fertiliserDaysPerRefill));
-            elapsedGameDays += activeDays;
-            waterReserve = Mathf.Max(0f, waterReserve - activeDays / waterDaysPerRefill);
-            fertiliserReserve = Mathf.Max(0f, fertiliserReserve - activeDays / fertiliserDaysPerRefill);
+            StartNextModelChange();
+            return;
         }
 
-        UpdateCountdown();
-
-        if (elapsedGameDays >= daysUntilNextStage)
-            AdvanceStage();
+        UpdateLabel();
+        HandleTap();
     }
 
     private void LateUpdate()
     {
-        if (countdownText != null)
-            PlantGrowthTimerVisual.FaceCamera(countdownText.transform, Camera.main);
+        if (label == null)
+            return;
+
+        if (mainCamera == null)
+            mainCamera = Camera.main;
+        PlantGrowthTimerVisual.FaceCamera(label.transform, mainCamera);
     }
 
-    /// <summary>
-    /// Refills the matching reserve when a watering can or fertilizer enters the pot.
-    /// Returns true for a recognized item so the pot can consume it.
-    /// </summary>
-    public bool ApplyCare(GameObject item)
-    {
-        CareSupply supply = FindCareSupply(item);
-        if (supply == null)
-            return false;
-
-        if (supply.SupplyType == CareSupplyType.Water)
-        {
-            waterReserve = 1f;
-            UpdateCountdown(true);
-            return true;
-        }
-
-        if (supply.SupplyType == CareSupplyType.Fertiliser)
-        {
-            fertiliserReserve = 1f;
-            UpdateCountdown(true);
-            return true;
-        }
-
-        return false;
-    }
+    // ---------- Care items ----------
 
     /// <summary>Checks a supply without refilling the plant before its pour animation.</summary>
     public bool CanApplyCare(GameObject item)
     {
-        return FindCareSupply(item) != null;
+        return FindCareSupply(item) != null
+            && state != null
+            && state.IsGrowing
+            && !isChangingModel
+            && !ModelIsBehindState();
     }
 
-    /// <summary>Pauses or resumes the growth timer during a care supply animation.</summary>
+    /// <summary>
+    /// Refills the matching reserve after a watering can or fertiliser has finished pouring.
+    /// Returns true for a recognised item so the pot can consume it.
+    /// </summary>
+    public bool ApplyCare(GameObject item)
+    {
+        CareSupply supply = FindCareSupply(item);
+        if (supply == null || state == null || state.isDead)
+            return false;
+
+        state.Refill(supply.SupplyType);
+        UpdateLabel();
+        // Save straight away so the refill is not lost if the app is closed.
+        if (GardenManager.Instance != null)
+            GardenManager.Instance.SaveGarden();
+        return true;
+    }
+
+    /// <summary>Pauses or resumes the plant during a care supply animation.</summary>
     public void SetCareAnimationInProgress(bool isInProgress)
     {
-        careAnimationInProgress = isInProgress;
+        if (state != null)
+            state.isPaused = isInProgress;
 
-        if (countdownText == null)
-            return;
-
-        // Keep the timer clear of the supply and its particles while they pour.
-        MeshRenderer textRenderer = countdownText.GetComponent<MeshRenderer>();
-        if (textRenderer != null)
-            textRenderer.enabled = !isInProgress;
-
-        // Refresh the countdown or care message before showing it again.
+        // Keep the label clear of the supply and its particles while they pour.
+        SetLabelVisible(!isInProgress);
         if (!isInProgress)
-            UpdateCountdown(true);
+            UpdateLabel();
     }
 
     /// <summary>Returns the world position used to center a supply above this plant's pot.</summary>
-    public Vector3 CarePourTargetPosition => transform.TransformPoint(timerLocalPosition);
+    public Vector3 CarePourTargetPosition => transform.TransformPoint(GardenManager.Instance.TimerLocalPosition);
 
     /// <summary>Returns the pot mesh bounds so pouring particles can stop at the soil height.</summary>
     public Bounds CarePotBounds
@@ -177,85 +163,245 @@ public class PlantGrowth : MonoBehaviour
         return supply != null ? supply : item.GetComponentInChildren<CareSupply>();
     }
 
-    private void CreateCountdown()
-    {
-        // The timer is a child so it moves with this plant as it is dragged.
-        GameObject timerObject = new GameObject("Plant Growth Timer");
-        timerObject.transform.SetParent(transform, false);
-        timerObject.transform.localPosition = timerLocalPosition;
-        timerObject.transform.localRotation = timerLocalRotation;
-        PlantGrowthTimerVisual.KeepWorldScaleIndependentOfParent(timerObject.transform);
+    // ---------- Label ----------
 
-        countdownText = timerObject.AddComponent<TextMesh>();
-        PlantGrowthTimerVisual.Configure(countdownText);
-        UpdateCountdown(true);
+    private void CreateLabel()
+    {
+        // The label is a child so it moves with this plant as it is dragged.
+        GameObject labelObject = new GameObject("Plant Growth Timer");
+        labelObject.transform.SetParent(transform, false);
+        labelObject.transform.localPosition = GardenManager.Instance.TimerLocalPosition;
+        labelObject.transform.localRotation = GardenManager.Instance.TimerLocalRotation;
+        PlantGrowthTimerVisual.KeepWorldScaleIndependentOfParent(labelObject.transform);
+
+        label = labelObject.AddComponent<TextMesh>();
+        PlantGrowthTimerVisual.Configure(label);
     }
 
-    private void UpdateCountdown(bool force = false)
+    private void UpdateLabel()
     {
-        if (countdownText == null)
+        if (label == null)
             return;
 
-        // Show the care request instead of a countdown whenever growth is paused.
-        if (waterReserve <= 0f || fertiliserReserve <= 0f)
+        string text = BuildLabelText(out bool isWarning);
+        // Only change the text when it differs, because rebuilding text has a small cost.
+        if (label.text != text)
+            label.text = text;
+        label.color = isWarning ? WarningLabelColour : NormalLabelColour;
+    }
+
+    private string BuildLabelText(out bool isWarning)
+    {
+        isWarning = false;
+
+        if (showsDeadModel)
+            return "Dead\nTap to clear pot";
+
+        if (shownStage >= PlantState.FinalStage)
+            return "Fully grown\nTap to harvest";
+
+        // Growth is paused: show what is missing and how long until the plant dies.
+        if (state.NeedsCare)
         {
-            string careMessage = waterReserve <= 0f && fertiliserReserve <= 0f
+            isWarning = true;
+            string needs = state.NeedsWater && state.NeedsFertiliser
                 ? "Needs Water\nNeeds Fertiliser"
-                : waterReserve <= 0f ? "Needs Water" : "Needs Fertiliser";
-            if (force || countdownText.text != careMessage)
-                countdownText.text = careMessage;
-            lastDisplayedSecond = -1;
-            return;
+                : state.NeedsWater ? "Needs Water" : "Needs Fertiliser";
+            return $"{needs}\nDies in {FormatTime(state.SecondsUntilDeath(rules))}";
         }
 
-        float secondsRemaining = Mathf.Max(0f, (daysUntilNextStage - elapsedGameDays) * secondsPerGameDay);
-        int wholeSecondsRemaining = Mathf.CeilToInt(secondsRemaining);
-        if (!force && wholeSecondsRemaining == lastDisplayedSecond)
-            return;
+        return $"Next stage\n{FormatTime(state.SecondsUntilNextStage(rules))}";
+    }
 
-        lastDisplayedSecond = wholeSecondsRemaining;
-        TimeSpan remaining = TimeSpan.FromSeconds(wholeSecondsRemaining);
-        string timeText = remaining.TotalDays >= 1
+    private static string FormatTime(float seconds)
+    {
+        TimeSpan remaining = TimeSpan.FromSeconds(Mathf.CeilToInt(seconds));
+        return remaining.TotalDays >= 1
             ? $"{(int)remaining.TotalDays}d {remaining.Hours:00}:{remaining.Minutes:00}:{remaining.Seconds:00}"
             : $"{remaining.Hours:00}:{remaining.Minutes:00}:{remaining.Seconds:00}";
-        countdownText.text = $"Next stage\n{timeText}";
-        countdownText.alignment = TextAlignment.Center;
-        countdownText.anchor = TextAnchor.MiddleCenter;
     }
 
-    private void AdvanceStage()
+    private void SetLabelVisible(bool isVisible)
     {
-        hasAdvanced = true;
+        if (label != null)
+            label.GetComponent<MeshRenderer>().enabled = isVisible;
+    }
 
-        // Replace this stage in the same place and keep the pot's current scale.
-        Transform current = transform;
-        GameObject nextStage = Instantiate(nextStagePrefab, current.parent, false);
-        nextStage.transform.localPosition = current.localPosition;
-        nextStage.transform.localRotation = current.localRotation;
-        nextStage.transform.localScale = current.localScale;
-        nextStage.transform.SetSiblingIndex(current.GetSiblingIndex());
+    // ---------- Tapping: harvest or clear ----------
 
-        VisualRootPose[] oldPlantVisuals = FindPlantVisualRoots(current);
-        VisualRootPose[] newPlantVisuals = FindPlantVisualRoots(nextStage.transform);
-        if (oldPlantVisuals.Length == 0 || newPlantVisuals.Length == 0)
-        {
-            // If a prefab has no separate plant model, use the safe instant swap.
-            FinishStageReplacement(nextStage);
+    private void HandleTap()
+    {
+        bool canHarvest = !showsDeadModel && shownStage >= PlantState.FinalStage;
+        if (!canHarvest && !showsDeadModel)
             return;
-        }
 
-        HideOldPotAndInteractions();
-        foreach (VisualRootPose visual in newPlantVisuals)
+        if (mainCamera == null)
+            mainCamera = Camera.main;
+        if (mainCamera == null || !PointerPressedThisFrame(out Vector2 screenPosition))
+            return;
+
+        // Plant models may not have colliders, so check their visible bounds instead.
+        if (!RayHitsPlantModel(mainCamera.ScreenPointToRay(screenPosition)))
+            return;
+
+        if (canHarvest)
+            Harvest();
+        else
+            ClearDeadPlant();
+    }
+
+    private void Harvest()
+    {
+        PlantHarvestStats.RecordHarvest(state.species);
+        if (GardenManager.Instance != null)
+            GardenManager.Instance.RemovePlant(state);
+        // Harvesting removes the complete pot and plant object.
+        Destroy(gameObject);
+    }
+
+    /// <summary>Sinks the dead plant into the soil, leaving an empty pot ready for a new seed.</summary>
+    private void ClearDeadPlant()
+    {
+        GameObject emptyPotPrefab = GardenManager.Instance != null ? GardenManager.Instance.BasePotPrefab : null;
+        if (emptyPotPrefab == null)
+            return;
+
+        ChangeModel(emptyPotPrefab, ModelChange.ClearToEmptyPot, shownStage, false);
+    }
+
+    private bool RayHitsPlantModel(Ray ray)
+    {
+        foreach (Renderer renderer in GetComponentsInChildren<Renderer>(true))
         {
-            visual.transform.localPosition = visual.localPosition + Vector3.down * PlantSinkDistance;
-            visual.transform.localScale = visual.localScale * NewPlantStartSize;
+            if (renderer.transform == transform || !renderer.enabled || renderer.GetComponent<TextMesh>() != null)
+                continue;
+
+            if (renderer.bounds.IntersectRay(ray))
+                return true;
         }
 
-        StartCoroutine(AnimatePlantSwap(nextStage, oldPlantVisuals, newPlantVisuals));
+        return false;
+    }
+
+    /// <summary>Reads a new touch or mouse press without starting a drag.</summary>
+    private static bool PointerPressedThisFrame(out Vector2 screenPosition)
+    {
+        if (Touchscreen.current != null
+            && Touchscreen.current.primaryTouch.press.wasPressedThisFrame)
+        {
+            screenPosition = Touchscreen.current.primaryTouch.position.ReadValue();
+            return true;
+        }
+
+        if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+        {
+            screenPosition = Mouse.current.position.ReadValue();
+            return true;
+        }
+
+        screenPosition = default;
+        return false;
+    }
+
+    // ---------- Changing models ----------
+
+    /// <summary>True when the state has moved on and the model needs to catch up.</summary>
+    private bool ModelIsBehindState()
+    {
+        return shownStage < state.stage || (state.isDead && !showsDeadModel);
     }
 
     /// <summary>
-    /// Finds plant model objects under the pot, without including the pot root or its trigger.
+    /// Plays the next single step towards the state: grow one stage, or wilt if it has died.
+    /// After time away a plant may need several steps; each new model starts the next one.
+    /// </summary>
+    private void StartNextModelChange()
+    {
+        GardenManager garden = GardenManager.Instance;
+        if (garden == null)
+            return;
+
+        if (shownStage < state.stage)
+        {
+            int nextStage = shownStage + 1;
+            GameObject nextPrefab = garden.GetStagePrefab(state.species, nextStage, false);
+            if (nextPrefab != null)
+                ChangeModel(nextPrefab, ModelChange.Grow, nextStage, false);
+            else
+                SkipMissingModel(nextStage, false);
+            return;
+        }
+
+        GameObject deadPrefab = garden.GetStagePrefab(state.species, shownStage, true);
+        if (deadPrefab != null)
+            ChangeModel(deadPrefab, ModelChange.Wilt, shownStage, true);
+        else
+            SkipMissingModel(shownStage, true);
+    }
+
+    /// <summary>Keeps the current model when a prefab slot is empty, so the game does not get stuck.</summary>
+    private void SkipMissingModel(int stage, bool dead)
+    {
+        Debug.LogWarning($"No {(dead ? "dead " : "")}prefab is assigned for {state.species} stage {stage} " +
+                         "on the Base_Pot prefab. Keeping the current model.", this);
+        shownStage = stage;
+        showsDeadModel = dead;
+        UpdateLabel();
+    }
+
+    /// <summary>
+    /// Creates the replacement model in the same place, animates between the two,
+    /// then removes this one.
+    /// </summary>
+    private void ChangeModel(GameObject nextPrefab, ModelChange change, int nextShownStage, bool nextShowsDead)
+    {
+        isChangingModel = true;
+
+        // Replace this model in the same place and keep the pot's current scale.
+        Transform current = transform;
+        GameObject next = Instantiate(nextPrefab, current.parent, false);
+        next.transform.localPosition = current.localPosition;
+        next.transform.localRotation = current.localRotation;
+        next.transform.localScale = current.localScale;
+        next.transform.SetSiblingIndex(current.GetSiblingIndex());
+
+        VisualRootPose[] oldVisuals = FindPlantVisualRoots(current);
+        VisualRootPose[] newVisuals = FindPlantVisualRoots(next.transform);
+        HideOldPotAndInteractions();
+
+        IEnumerator animation;
+        if (change == ModelChange.Wilt)
+            animation = AnimateWilt(oldVisuals, newVisuals);
+        else
+            animation = AnimateSinkAndSprout(oldVisuals, newVisuals);
+
+        if (change == ModelChange.Grow)
+            GameSounds.PlayLevelUp();
+
+        StartCoroutine(PlayThenFinish(animation, next, change, nextShownStage, nextShowsDead));
+    }
+
+    private IEnumerator PlayThenFinish(IEnumerator animation, GameObject next,
+        ModelChange change, int nextShownStage, bool nextShowsDead)
+    {
+        yield return animation;
+
+        if (change == ModelChange.ClearToEmptyPot)
+        {
+            // The new empty pot has its own Base Pot Seed Planter, so it is ready for a seed.
+            if (GardenManager.Instance != null)
+                GardenManager.Instance.RemovePlant(state);
+        }
+        else
+        {
+            AttachTo(next, state, nextShownStage, nextShowsDead);
+        }
+
+        Destroy(gameObject);
+    }
+
+    /// <summary>
+    /// Finds plant model objects under the pot, without including the pot root, its trigger or the label.
     /// </summary>
     private static VisualRootPose[] FindPlantVisualRoots(Transform stageRoot)
     {
@@ -303,18 +449,24 @@ public class PlantGrowth : MonoBehaviour
         if (grabObject != null)
             grabObject.enabled = false;
 
-        if (countdownText != null)
-            countdownText.GetComponent<MeshRenderer>().enabled = false;
+        SetLabelVisible(false);
     }
 
     /// <summary>
     /// Sinks the old plant first, then grows the next model from the soil.
+    /// Used for growing a stage and for clearing a dead plant (the empty pot has no new model).
     /// </summary>
-    private IEnumerator AnimatePlantSwap(GameObject nextStage,
-        VisualRootPose[] oldPlantVisuals, VisualRootPose[] newPlantVisuals)
+    private IEnumerator AnimateSinkAndSprout(VisualRootPose[] oldVisuals, VisualRootPose[] newVisuals)
     {
+        // Start the new model small and below the soil so it is hidden on the first frame.
+        foreach (VisualRootPose visual in newVisuals)
+        {
+            visual.transform.localPosition = visual.localPosition + Vector3.down * PlantSinkDistance;
+            visual.transform.localScale = visual.localScale * NewPlantStartSize;
+        }
+
         float animationTime = 0f;
-        float totalDuration = OldPlantSinkDuration + NewPlantSproutDuration;
+        float totalDuration = OldPlantSinkDuration + (newVisuals.Length > 0 ? NewPlantSproutDuration : 0f);
 
         while (animationTime < totalDuration)
         {
@@ -322,7 +474,7 @@ public class PlantGrowth : MonoBehaviour
 
             float sinkProgress = Mathf.SmoothStep(0f, 1f,
                 Mathf.Clamp01(animationTime / OldPlantSinkDuration));
-            foreach (VisualRootPose visual in oldPlantVisuals)
+            foreach (VisualRootPose visual in oldVisuals)
             {
                 visual.transform.localPosition = visual.localPosition
                     + Vector3.down * PlantSinkDistance * sinkProgress;
@@ -331,7 +483,7 @@ public class PlantGrowth : MonoBehaviour
 
             float sproutProgress = Mathf.SmoothStep(0f, 1f,
                 Mathf.Clamp01((animationTime - OldPlantSinkDuration) / NewPlantSproutDuration));
-            foreach (VisualRootPose visual in newPlantVisuals)
+            foreach (VisualRootPose visual in newVisuals)
             {
                 visual.transform.localPosition = visual.localPosition
                     + Vector3.down * PlantSinkDistance * (1f - sproutProgress);
@@ -342,59 +494,76 @@ public class PlantGrowth : MonoBehaviour
             yield return null;
         }
 
-        foreach (VisualRootPose visual in newPlantVisuals)
-        {
-            visual.transform.localPosition = visual.localPosition;
-            visual.transform.localScale = visual.localScale;
-        }
-
-        FinishStageReplacement(nextStage);
+        foreach (VisualRootPose visual in newVisuals)
+            visual.ResetToStartPose();
     }
 
     /// <summary>
-    /// Adds dragging or growth behavior to the new stage, then removes the old stage.
+    /// The healthy plant sags and leans over, then the dead model takes its place
+    /// in the same sagging pose and settles into its own shape.
     /// </summary>
-    private void FinishStageReplacement(GameObject nextStage)
+    private IEnumerator AnimateWilt(VisualRootPose[] healthyVisuals, VisualRootPose[] deadVisuals)
     {
-        if (stageAfterNextPrefab != null)
-        {
-            if (nextStage.GetComponent<GrabObject>() == null)
-                nextStage.AddComponent<GrabObject>();
+        // Keep the dead model hidden until the healthy plant has finished sagging.
+        foreach (VisualRootPose visual in deadVisuals)
+            visual.transform.localScale = Vector3.zero;
 
-            nextStage.AddComponent<PlantGrowth>().Configure(
-                stageAfterNextPrefab,
-                null,
-                secondsPerGameDay,
-                daysUntilFollowingStage,
-                0f,
-                timerLocalPosition,
-                timerLocalRotation,
-                waterDaysPerRefill,
-                fertiliserDaysPerRefill,
-                species,
-                waterReserve,
-                fertiliserReserve);
-        }
-        else
+        float elapsed = 0f;
+        while (elapsed < WiltDuration)
         {
-            nextStage.AddComponent<PlantHarvestable>().Configure(species);
+            elapsed += Time.deltaTime;
+            float progress = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / WiltDuration));
+            foreach (VisualRootPose visual in healthyVisuals)
+                visual.ApplyWilt(progress);
+            yield return null;
         }
 
-        Destroy(gameObject);
+        // Swap: hide the healthy plant and show the dead one in the same sagged pose.
+        foreach (VisualRootPose visual in healthyVisuals)
+            visual.transform.localScale = Vector3.zero;
+
+        elapsed = 0f;
+        while (elapsed < DeadSettleDuration)
+        {
+            elapsed += Time.deltaTime;
+            float progress = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / DeadSettleDuration));
+            foreach (VisualRootPose visual in deadVisuals)
+                visual.ApplyWilt(1f - progress);
+            yield return null;
+        }
+
+        foreach (VisualRootPose visual in deadVisuals)
+            visual.ResetToStartPose();
     }
 
-    /// <summary>Stores a plant model's original local position and scale for animation.</summary>
+    /// <summary>Stores a plant model's original pose so animations can return to it.</summary>
     private readonly struct VisualRootPose
     {
         public readonly Transform transform;
         public readonly Vector3 localPosition;
+        public readonly Quaternion localRotation;
         public readonly Vector3 localScale;
 
         public VisualRootPose(Transform visualTransform)
         {
             transform = visualTransform;
             localPosition = visualTransform.localPosition;
+            localRotation = visualTransform.localRotation;
             localScale = visualTransform.localScale;
+        }
+
+        /// <summary>Squashes and leans the model. 0 = normal pose, 1 = fully sagged.</summary>
+        public void ApplyWilt(float amount)
+        {
+            transform.localScale = Vector3.Scale(localScale, Vector3.Lerp(Vector3.one, WiltSquash, amount));
+            transform.localRotation = localRotation * Quaternion.Euler(WiltLeanDegrees * amount, 0f, 0f);
+        }
+
+        public void ResetToStartPose()
+        {
+            transform.localPosition = localPosition;
+            transform.localRotation = localRotation;
+            transform.localScale = localScale;
         }
     }
 }

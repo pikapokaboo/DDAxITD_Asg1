@@ -28,7 +28,9 @@ public class CareSupply : MonoBehaviour
     [Header("Pour point")]
     [Tooltip("The child position that should stay centered over the pot while the supply tilts.")]
     [SerializeField] private Transform pourFromPosition;
-    [Tooltip("World-space offset from the plant timer where this supply moves before pouring. Raise Y to give the stream more room to fall.")]
+    [Tooltip("Offset from the plant timer where this supply moves before pouring, as seen from a camera " +
+             "facing +Z (like the TestingScene). In AR it turns to match the player's view. " +
+             "Raise Y to give the stream more room to fall.")]
     [SerializeField] private Vector3 pourTargetOffset;
 
     [Header("Water particle settings")]
@@ -69,7 +71,17 @@ public class CareSupply : MonoBehaviour
     private ParticleSystem.Particle[] particleBuffer = new ParticleSystem.Particle[100];
     private Bounds potBoundsForParticles;
 
+    // How far the spawn button turned this supply to face the player. Objects placed by hand
+    // in a scene keep no turn, so they behave exactly as they did in the TestingScene.
+    private Quaternion playerFacingTurn = Quaternion.identity;
+
     public CareSupplyType SupplyType => supplyType;
+
+    /// <summary>Records how far this supply was turned to face the player when it was spawned.</summary>
+    public void SetPlayerFacingTurn(Quaternion turn)
+    {
+        playerFacingTurn = turn;
+    }
     public bool IsBeingUsed => useAnimationStarted;
 
     /// <summary>Returns the prefab name used by the image tracker for this supply.</summary>
@@ -139,7 +151,9 @@ public class CareSupply : MonoBehaviour
         pouringParticles = CreatePourParticles();
 
         // Move the marked pour point to the timer plus this supply's adjustable offset.
-        Vector3 pourTargetPosition = potTargetPosition + pourTargetOffset;
+        // The offset was tuned in the TestingScene with the camera facing +Z. When spawned in AR,
+        // the supply is turned to face the player, so the offset turns by the same amount.
+        Vector3 pourTargetPosition = potTargetPosition + playerFacingTurn * pourTargetOffset;
         yield return MovePivot(initialPourPosition, pourTargetPosition);
 
         Quaternion tiltedRotation = initialRotation * (supplyType == CareSupplyType.Water
@@ -150,6 +164,8 @@ public class CareSupply : MonoBehaviour
         // Let particles fall toward the soil for two seconds while the supply is tilted.
         pouringParticles.gameObject.SetActive(true);
         pouringParticles.Play();
+        // The water or fertiliser sound plays for exactly as long as the particles pour.
+        AudioSource pourSound = GameSounds.StartPouring(supplyType, gameObject);
         float pourTime = 0f;
         while (pourTime < PourDuration)
         {
@@ -158,11 +174,14 @@ public class CareSupply : MonoBehaviour
             yield return null;
         }
         pouringParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        if (pourSound != null)
+            Destroy(pourSound);
 
         // Return the supply upright while keeping its pour point fixed over the pot.
         yield return RotatePivot(tiltedRotation, initialRotation);
 
         // Shrink toward the pour point after the supply has finished pouring.
+        GameSounds.PlayPop();
         float shrinkTime = 0f;
         while (shrinkTime < ShrinkDuration)
         {
@@ -229,6 +248,9 @@ public class CareSupply : MonoBehaviour
         particleObject.transform.localRotation = Quaternion.FromToRotation(Vector3.up, Vector3.right);
 
         ParticleSystem particles = particleObject.AddComponent<ParticleSystem>();
+        // A new Particle System starts playing straight away, and Unity refuses to change its
+        // duration while it plays. Stop it first so the settings below can be applied.
+        particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         ParticleSystem.MainModule main = particles.main;
         main.playOnAwake = false;
         main.loop = true;

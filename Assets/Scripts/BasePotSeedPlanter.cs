@@ -5,6 +5,8 @@ using UnityEngine;
 /// <summary>
 /// Replaces the empty base pot with the correct plant when a matching seed enters its trigger.
 /// Add this component to the Base_Pot prefab.
+/// The settings on the Base_Pot prefab are also the single list of plant settings: the
+/// Garden Manager reads stage prefabs, growth times and care times from here.
 /// </summary>
 public class BasePotSeedPlanter : MonoBehaviour
 {
@@ -27,6 +29,24 @@ public class BasePotSeedPlanter : MonoBehaviour
     [SerializeField] private GameObject chiliStage1Prefab;
     [SerializeField] private GameObject chiliStage2Prefab;
     [SerializeField] private GameObject chiliStage3Prefab;
+
+    [Header("Dead stage prefabs")]
+    [Tooltip("Shown when a plant dies at that stage. Each live stage needs a matching dead version.")]
+    [SerializeField] private GameObject bananaStage1DeadPrefab;
+    [SerializeField] private GameObject bananaStage2DeadPrefab;
+    [SerializeField] private GameObject bananaStage3DeadPrefab;
+    [SerializeField] private GameObject cactusStage1DeadPrefab;
+    [SerializeField] private GameObject cactusStage2DeadPrefab;
+    [SerializeField] private GameObject cactusStage3DeadPrefab;
+    [SerializeField] private GameObject chiliStage1DeadPrefab;
+    [SerializeField] private GameObject chiliStage2DeadPrefab;
+    [SerializeField] private GameObject chiliStage3DeadPrefab;
+
+    [Header("Plant death")]
+    [Tooltip("In-game days a plant can go without water or fertiliser before it dies. Uses the same " +
+             "game-time setting as growth (at 60 seconds per day, 30 days = 30 real minutes). " +
+             "The countdown starts when either supply runs out and resets once both are refilled.")]
+    [SerializeField, Min(0.01f)] private float daysWithoutCareBeforeDeath = 30f;
 
     [Header("Days from one visual stage to the next")]
     [Tooltip("Growth time is measured in in-game days, using the game-time setting above.")]
@@ -69,12 +89,21 @@ public class BasePotSeedPlanter : MonoBehaviour
         if (seedMarker == null)
             seedMarker = seed.GetComponentInChildren<PlantSeed>();
 
-        if (seedMarker == null || !TryGetGrowthProfile(seedMarker.Species, out GrowthProfile profile))
+        if (seedMarker == null)
             return;
 
-        if (profile.stage1 == null)
+        // The Garden Manager keeps the plant growing, saved and sending notifications.
+        if (GardenManager.Instance == null)
         {
-            Debug.LogWarning($"No stage-one prefab is assigned for {seedMarker.Species} seeds.", this);
+            Debug.LogError("Add a Garden Manager to the scene before planting seeds.", this);
+            return;
+        }
+
+        PlantSpecies species = seedMarker.Species;
+        GameObject stage1Prefab = GetStagePrefab(species, 1, false);
+        if (stage1Prefab == null)
+        {
+            Debug.LogWarning($"No stage-one prefab is assigned for {species} seeds.", this);
             return;
         }
 
@@ -89,7 +118,7 @@ public class BasePotSeedPlanter : MonoBehaviour
         int siblingIndex = oldPot.GetSiblingIndex();
 
         // Create the first plant stage in the base pot's position.
-        GameObject plant = Instantiate(profile.stage1, oldParent, false);
+        GameObject plant = Instantiate(stage1Prefab, oldParent, false);
         plant.transform.localPosition = localPosition;
         plant.transform.localRotation = localRotation;
         plant.transform.localScale = localScale;
@@ -101,14 +130,16 @@ public class BasePotSeedPlanter : MonoBehaviour
         foreach (Collider collider in seed.GetComponentsInChildren<Collider>(true))
             collider.enabled = false;
 
-        StartCoroutine(AnimateSeedPlanting(seed, plant, oldPot, profile));
+        // The seed is used up as it shrinks into the soil.
+        GameSounds.PlayPop();
+        StartCoroutine(AnimateSeedPlanting(seed, plant, oldPot, species));
     }
 
     /// <summary>
     /// Sinks the seed while the first plant model sprouts from the soil.
     /// </summary>
     private IEnumerator AnimateSeedPlanting(GameObject seed, GameObject plant,
-        Transform oldPot, GrowthProfile profile)
+        Transform oldPot, PlantSpecies species)
     {
         Renderer[] plantPotRenderers = plant.GetComponents<Renderer>();
         foreach (Renderer renderer in plantPotRenderers)
@@ -164,7 +195,10 @@ public class BasePotSeedPlanter : MonoBehaviour
         foreach (Collider collider in plantColliders)
             collider.enabled = true;
 
-        AddPlantBehaviours(plant, oldPot, profile);
+        // Register the new plant with the garden so it grows, is saved, and sends reminders.
+        PlantState plantState = PlantState.CreateSeedling(species);
+        GardenManager.Instance.AddPlant(plantState);
+        PlantGrowth.AttachTo(plant, plantState, 1, false);
 
         // Keep consumed tracked seeds from respawning in this session.
         ImageTracker imageTracker = FindAnyObjectByType<ImageTracker>();
@@ -207,64 +241,77 @@ public class BasePotSeedPlanter : MonoBehaviour
         return poses;
     }
 
-    /// <summary>Adds the growth or harvest behavior after planting finishes.</summary>
-    private void AddPlantBehaviours(GameObject plant, Transform oldPot, GrowthProfile profile)
+    /// <summary>
+    /// Returns the prefab for a species at a stage (1 to 3), or its dead version.
+    /// Returns null if that slot is empty in the Inspector.
+    /// </summary>
+    public GameObject GetStagePrefab(PlantSpecies species, int stage, bool dead)
     {
-        if (profile.stage2 != null)
+        switch (species)
         {
-            if (plant.GetComponent<GrabObject>() == null)
-                plant.AddComponent<GrabObject>();
-
-            Transform timerLocation = oldPot.Find("Timer Location");
-            plant.AddComponent<PlantGrowth>().Configure(
-                profile.stage2,
-                profile.stage3,
-                secondsPerGameDay,
-                profile.stage1To2Days,
-                profile.stage2To3Days,
-                timerLocation != null ? timerLocation.localPosition : Vector3.up,
-                timerLocation != null ? timerLocation.localRotation : Quaternion.identity,
-                profile.waterDaysPerRefill,
-                profile.fertiliserDaysPerRefill,
-                profile.species);
-        }
-        else
-        {
-            plant.AddComponent<PlantHarvestable>().Configure(profile.species);
+            case PlantSpecies.Banana:
+                return PickStage(stage, dead,
+                    bananaStage1Prefab, bananaStage2Prefab, bananaStage3Prefab,
+                    bananaStage1DeadPrefab, bananaStage2DeadPrefab, bananaStage3DeadPrefab);
+            case PlantSpecies.Cactus:
+                return PickStage(stage, dead,
+                    cactusStage1Prefab, cactusStage2Prefab, cactusStage3Prefab,
+                    cactusStage1DeadPrefab, cactusStage2DeadPrefab, cactusStage3DeadPrefab);
+            case PlantSpecies.Chili:
+                return PickStage(stage, dead,
+                    chiliStage1Prefab, chiliStage2Prefab, chiliStage3Prefab,
+                    chiliStage1DeadPrefab, chiliStage2DeadPrefab, chiliStage3DeadPrefab);
+            default:
+                return null;
         }
     }
 
-    /// <summary>
-    /// Selects stage prefabs and care rates based on the seed's Inspector setting.
-    /// </summary>
-    private bool TryGetGrowthProfile(PlantSpecies species, out GrowthProfile profile)
+    /// <summary>Returns the growth, care and death settings for a species.</summary>
+    public PlantCareRules GetCareRules(PlantSpecies species)
     {
-        if (species == PlantSpecies.Banana)
+        PlantCareRules rules = new PlantCareRules
         {
-            profile = new GrowthProfile(bananaStage1Prefab, bananaStage2Prefab, bananaStage3Prefab,
-                bananaStage1To2Days, bananaStage2To3Days,
-                bananaWaterDaysPerRefill, bananaFertiliserDaysPerRefill, PlantSpecies.Banana);
-            return true;
+            secondsPerGameDay = secondsPerGameDay,
+            // Convert game days into real seconds so death follows the game-time setting.
+            deathGraceSeconds = daysWithoutCareBeforeDeath * secondsPerGameDay
+        };
+
+        switch (species)
+        {
+            case PlantSpecies.Banana:
+                rules.stage1To2Days = bananaStage1To2Days;
+                rules.stage2To3Days = bananaStage2To3Days;
+                rules.waterDaysPerRefill = bananaWaterDaysPerRefill;
+                rules.fertiliserDaysPerRefill = bananaFertiliserDaysPerRefill;
+                break;
+            case PlantSpecies.Cactus:
+                rules.stage1To2Days = cactusStage1To2Days;
+                rules.stage2To3Days = cactusStage2To3Days;
+                rules.waterDaysPerRefill = cactusWaterDaysPerRefill;
+                rules.fertiliserDaysPerRefill = cactusFertiliserDaysPerRefill;
+                break;
+            case PlantSpecies.Chili:
+                rules.stage1To2Days = chiliStage1To2Days;
+                rules.stage2To3Days = chiliStage2To3Days;
+                rules.waterDaysPerRefill = chiliWaterDaysPerRefill;
+                rules.fertiliserDaysPerRefill = chiliFertiliserDaysPerRefill;
+                break;
         }
 
-        if (species == PlantSpecies.Cactus)
-        {
-            profile = new GrowthProfile(cactusStage1Prefab, cactusStage2Prefab, cactusStage3Prefab,
-                cactusStage1To2Days, cactusStage2To3Days,
-                cactusWaterDaysPerRefill, cactusFertiliserDaysPerRefill, PlantSpecies.Cactus);
-            return true;
-        }
+        return rules;
+    }
 
-        if (species == PlantSpecies.Chili)
-        {
-            profile = new GrowthProfile(chiliStage1Prefab, chiliStage2Prefab, chiliStage3Prefab,
-                chiliStage1To2Days, chiliStage2To3Days,
-                chiliWaterDaysPerRefill, chiliFertiliserDaysPerRefill, PlantSpecies.Chili);
-            return true;
-        }
-
-        profile = default;
-        return false;
+    private static GameObject PickStage(int stage, bool dead,
+        GameObject stage1, GameObject stage2, GameObject stage3,
+        GameObject deadStage1, GameObject deadStage2, GameObject deadStage3)
+    {
+        if (stage == 1)
+            return dead ? deadStage1 : stage1;
+        if (stage == 2)
+            return dead ? deadStage2 : stage2;
+        if (stage == 3)
+            return dead ? deadStage3 : stage3;
+        return null;
     }
 
     /// <summary>Stores a plant model's original position and scale during its sprout.</summary>
@@ -279,35 +326,6 @@ public class BasePotSeedPlanter : MonoBehaviour
             transform = sproutTransform;
             startPosition = sproutTransform.localPosition;
             startScale = sproutTransform.localScale;
-        }
-    }
-
-    /// <summary>
-    /// Keeps all settings for one plant type together after it is selected.
-    /// </summary>
-    private struct GrowthProfile
-    {
-        public readonly GameObject stage1;
-        public readonly GameObject stage2;
-        public readonly GameObject stage3;
-        public readonly float stage1To2Days;
-        public readonly float stage2To3Days;
-        public readonly float waterDaysPerRefill;
-        public readonly float fertiliserDaysPerRefill;
-        public readonly PlantSpecies species;
-
-        public GrowthProfile(GameObject stage1, GameObject stage2, GameObject stage3,
-            float stage1To2Days, float stage2To3Days,
-            float waterDaysPerRefill, float fertiliserDaysPerRefill, PlantSpecies species)
-        {
-            this.stage1 = stage1;
-            this.stage2 = stage2;
-            this.stage3 = stage3;
-            this.stage1To2Days = stage1To2Days;
-            this.stage2To3Days = stage2To3Days;
-            this.waterDaysPerRefill = waterDaysPerRefill;
-            this.fertiliserDaysPerRefill = fertiliserDaysPerRefill;
-            this.species = species;
         }
     }
 }

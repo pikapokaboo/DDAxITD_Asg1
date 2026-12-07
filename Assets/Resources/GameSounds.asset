@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c389e955e724ce0be2074ea3a65c7ad, type: 3}
+  m_Name: GameSounds
+  m_EditorClassIdentifier: Assembly-CSharp::GameSounds
+  waterPour: {fileID: 8300000, guid: 5ec00780c17824a489cbf56ccacd3d83, type: 3}
+  waterPourVolume: 0.8
+  fertiliserPour: {fileID: 8300000, guid: 07d03a8fa1b90f44b926f593d56a343c, type: 3}
+  fertiliserPourVolume: 0.8
+  levelUp: {fileID: 8300000, guid: 413e938cf1b375e41a864b3ff95085d4, type: 3}
+  levelUpVolume: 0.8
+  pop: {fileID: 8300000, guid: 5c3d1b79d5ccf8c43b75e266b0a10c5d, type: 3}
+  popVolume: 0.8

@@ -362,6 +362,8 @@ MonoBehaviour:
   objectToSpawn: {fileID: 425820801456071889, guid: 4b4124d9e8aeddc418c9c854e7d55b13, type: 3}
   arCamera: {fileID: 237852452}
   spawnDistance: 0.5
+  maxAimDistance: 3
+  fallbackFloorBelowCamera: 1.2
   maxSpawnedObjects: 5
   allowDestroyAndRespawn: 0
 --- !u!114 &74215646
@@ -2127,6 +2129,8 @@ MonoBehaviour:
   objectToSpawn: {fileID: 2514169118857823273, guid: ae25d4aa9cd8bb24091dd20e8ff38272, type: 3}
   arCamera: {fileID: 237852452}
   spawnDistance: 0.5
+  maxAimDistance: 3
+  fallbackFloorBelowCamera: 1.2
   maxSpawnedObjects: 1
   allowDestroyAndRespawn: 1
 --- !u!1001 &591453628
@@ -5491,6 +5495,60 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1093264603}
   m_CullTransparentMesh: 1
+--- !u!1 &1097864538
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1097864540}
+  - component: {fileID: 1097864539}
+  m_Layer: 0
+  m_Name: Garden Manager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1097864539
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1097864538}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6bff6030b40f66e4f8db8fb0d5482075, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GardenManager
+  basePotPrefab: {fileID: 425820801456071889, guid: 4b4124d9e8aeddc418c9c854e7d55b13, type: 3}
+  arCamera: {fileID: 1987040070}
+  restoreDistance: 0.6
+  restoreSpacing: 0.3
+  fallbackFloorBelowCamera: 1.2
+  maxWaitForTracking: 30
+  catchUpDelay: 1.5
+  sendNotifications: 1
+  deathWarningMinutes: 10
+  autoSaveSeconds: 10
+--- !u!4 &1097864540
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1097864538}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.9731, y: -0, z: 1.7596}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1139628614
 GameObject:
   m_ObjectHideFlags: 0
@@ -7733,6 +7791,8 @@ MonoBehaviour:
   objectToSpawn: {fileID: 2916423575658781876, guid: 358207c62fe1180449aa88992c50f639, type: 3}
   arCamera: {fileID: 237852452}
   spawnDistance: 0.5
+  maxAimDistance: 3
+  fallbackFloorBelowCamera: 1.2
   maxSpawnedObjects: 1
   allowDestroyAndRespawn: 1
 --- !u!1 &1905935980
@@ -8350,6 +8410,11 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: -20, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!4 &1987040070 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 2512387469002778308, guid: 48cb3fb68c91eb94999fd99957eb0cae, type: 3}
+  m_PrefabInstance: {fileID: 331264285}
+  m_PrefabAsset: {fileID: 0}
 --- !u!114 &2001374502 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 6402244310720262706, guid: 48cb3fb68c91eb94999fd99957eb0cae, type: 3}
@@ -9655,6 +9720,7 @@ PrefabInstance:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
+  - {fileID: 1097864540}
   - {fileID: 702413259}
   - {fileID: 1075000276}
   - {fileID: 1323550134}
