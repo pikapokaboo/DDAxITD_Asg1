@@ -28,6 +28,36 @@ public class CareSupply : MonoBehaviour
     [Header("Pour point")]
     [Tooltip("The child position that should stay centered over the pot while the supply tilts.")]
     [SerializeField] private Transform pourFromPosition;
+    [Tooltip("World-space offset from the plant timer where this supply moves before pouring. Raise Y to give the stream more room to fall.")]
+    [SerializeField] private Vector3 pourTargetOffset;
+
+    [Header("Water particle settings")]
+    [Tooltip("How many water droplets are emitted each second.")]
+    [SerializeField, Min(0f)] private float waterEmissionRate = 90f;
+    [Tooltip("How wide the water stream spreads from the red arrow on the pour point.")]
+    [SerializeField, Range(0f, 90f)] private float waterConeAngle = 18f;
+    [Tooltip("Initial speed of each water droplet.")]
+    [SerializeField, Min(0f)] private float waterStartSpeed = 1.8f;
+    [Tooltip("How long each water droplet lives before it disappears.")]
+    [SerializeField, Min(0.01f)] private float waterLifetime = 2.2f;
+    [Tooltip("How strongly gravity pulls the water droplets down.")]
+    [SerializeField, Min(0f)] private float waterGravity = 1.7f;
+    [Tooltip("Scales the water droplet mesh without changing its shape.")]
+    [SerializeField, Min(0.01f)] private float waterSizeMultiplier = 1f;
+
+    [Header("Fertilizer particle settings")]
+    [Tooltip("How many fertilizer balls are emitted each second.")]
+    [SerializeField, Min(0f)] private float fertilizerEmissionRate = 18f;
+    [Tooltip("How wide the fertilizer stream spreads from the red arrow on the pour point.")]
+    [SerializeField, Range(0f, 90f)] private float fertilizerConeAngle = 12f;
+    [Tooltip("Initial speed of each fertilizer ball.")]
+    [SerializeField, Min(0f)] private float fertilizerStartSpeed = 0.9f;
+    [Tooltip("How long each fertilizer ball lives before it disappears.")]
+    [SerializeField, Min(0.01f)] private float fertilizerLifetime = 1.6f;
+    [Tooltip("How strongly gravity pulls the fertilizer balls down.")]
+    [SerializeField, Min(0f)] private float fertilizerGravity = 2f;
+    [Tooltip("Scales the fertilizer ball mesh.")]
+    [SerializeField, Min(0.01f)] private float fertilizerSizeMultiplier = 1f;
 
     private bool useAnimationStarted;
     private ParticleSystem pouringParticles;
@@ -108,12 +138,13 @@ public class CareSupply : MonoBehaviour
         Vector3 initialScale = transform.localScale;
         pouringParticles = CreatePourParticles();
 
-        // Move the marked pour point to the timer height above the middle of the pot.
-        yield return MovePivot(initialPourPosition, potTargetPosition);
+        // Move the marked pour point to the timer plus this supply's adjustable offset.
+        Vector3 pourTargetPosition = potTargetPosition + pourTargetOffset;
+        yield return MovePivot(initialPourPosition, pourTargetPosition);
 
         Quaternion tiltedRotation = initialRotation * (supplyType == CareSupplyType.Water
             ? Quaternion.Euler(0f, 0f, -45f)
-            : Quaternion.Euler(0f, 90f, 0f));
+            : Quaternion.Euler(0f, 45f, 0f));
         yield return RotatePivot(initialRotation, tiltedRotation);
 
         // Let particles fall toward the soil for two seconds while the supply is tilted.
@@ -202,25 +233,26 @@ public class CareSupply : MonoBehaviour
         main.playOnAwake = false;
         main.loop = true;
         main.duration = PourDuration;
-        main.startLifetime = supplyType == CareSupplyType.Water ? 2.2f : 1.6f;
-        main.startSpeed = supplyType == CareSupplyType.Water ? 1.8f : 0.9f;
+        main.startLifetime = supplyType == CareSupplyType.Water ? waterLifetime : fertilizerLifetime;
+        main.startSpeed = supplyType == CareSupplyType.Water ? waterStartSpeed : fertilizerStartSpeed;
         main.startSize3D = true;
-        main.startSizeX = supplyType == CareSupplyType.Water ? 0.022f : 0.055f;
-        main.startSizeY = supplyType == CareSupplyType.Water ? 0.042f : 0.055f;
-        main.startSizeZ = supplyType == CareSupplyType.Water ? 0.022f : 0.055f;
+        float sizeMultiplier = supplyType == CareSupplyType.Water ? waterSizeMultiplier : fertilizerSizeMultiplier;
+        main.startSizeX = (supplyType == CareSupplyType.Water ? 0.022f : 0.055f) * sizeMultiplier;
+        main.startSizeY = (supplyType == CareSupplyType.Water ? 0.042f : 0.055f) * sizeMultiplier;
+        main.startSizeZ = (supplyType == CareSupplyType.Water ? 0.022f : 0.055f) * sizeMultiplier;
         main.startColor = supplyType == CareSupplyType.Water
             ? new Color(0.45f, 0.78f, 1f, 0.9f)
             : new Color(0.42f, 0.22f, 0.08f, 1f);
-        main.gravityModifier = supplyType == CareSupplyType.Water ? 1.7f : 2f;
+        main.gravityModifier = supplyType == CareSupplyType.Water ? waterGravity : fertilizerGravity;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
         main.maxParticles = 100;
 
         ParticleSystem.EmissionModule emission = particles.emission;
-        emission.rateOverTime = supplyType == CareSupplyType.Water ? 90f : 18f;
+        emission.rateOverTime = supplyType == CareSupplyType.Water ? waterEmissionRate : fertilizerEmissionRate;
 
         ParticleSystem.ShapeModule shape = particles.shape;
         shape.shapeType = ParticleSystemShapeType.Cone;
-        shape.angle = supplyType == CareSupplyType.Water ? 18f : 12f;
+        shape.angle = supplyType == CareSupplyType.Water ? waterConeAngle : fertilizerConeAngle;
         shape.radius = supplyType == CareSupplyType.Water ? 0.012f : 0.008f;
         shape.radiusThickness = 1f;
 

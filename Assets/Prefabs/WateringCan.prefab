@@ -105,8 +105,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2602fd8a92900f44e8caf50c837be916, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GrabObject
+  isPickedUp: 0
 --- !u!64 &4414715945752716647
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -139,10 +140,23 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 7a9b3c6d2e1f4a5b8c0d9e6f12345678, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CareSupply
   supplyType: 0
   pourFromPosition: {fileID: 8671562779585659838}
+  pourTargetOffset: {x: -0.35, y: 0, z: 0}
+  waterEmissionRate: 90
+  waterConeAngle: 18
+  waterStartSpeed: 1.8
+  waterLifetime: 2.2
+  waterGravity: 1.7
+  waterSizeMultiplier: 1
+  fertilizerEmissionRate: 18
+  fertilizerConeAngle: 12
+  fertilizerStartSpeed: 0.9
+  fertilizerLifetime: 1.6
+  fertilizerGravity: 2
+  fertilizerSizeMultiplier: 1
 --- !u!1 &5469620903576832282
 GameObject:
   m_ObjectHideFlags: 0
@@ -281,10 +295,10 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 9212962797741522058}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0, z: -0, w: 1}
+  m_LocalRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
   m_LocalPosition: {x: 0.875, y: 0.197, z: 0}
   m_LocalScale: {x: 4, y: 4, z: 4}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 3003847980155887251}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 90, z: 0}
