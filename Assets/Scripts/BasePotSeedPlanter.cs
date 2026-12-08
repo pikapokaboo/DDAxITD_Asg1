@@ -112,6 +112,13 @@ public class BasePotSeedPlanter : MonoBehaviour
             return;
         }
 
+        // Planting uses one seed from the player's account. More can be bought in the shop.
+        if (!PlayerProfile.Instance.TryUseSeed(species))
+        {
+            Debug.Log($"No {species} seeds left. Buy more in the shop.", this);
+            return;
+        }
+
         hasPlanted = true;
 
         // Remember the pot's placement so the plant replaces it in the same spot.

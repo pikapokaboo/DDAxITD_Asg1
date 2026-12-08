@@ -96,8 +96,18 @@ public class PlantGrowth : MonoBehaviour
     /// <summary>Checks a supply without refilling the plant before its pour animation.</summary>
     public bool CanApplyCare(GameObject item)
     {
-        return FindCareSupply(item) != null
-            && state != null
+        CareSupply supply = FindCareSupply(item);
+        if (supply == null)
+            return false;
+
+        // Water is free, but fertiliser has to be bought in the shop first.
+        if (supply.SupplyType == CareSupplyType.Fertiliser && !PlayerProfile.Instance.HasFertiliser)
+        {
+            Debug.Log("No fertiliser left. Buy more in the shop.", this);
+            return false;
+        }
+
+        return state != null
             && state.IsGrowing
             && !isChangingModel
             && !ModelIsBehindState();
@@ -113,7 +123,11 @@ public class PlantGrowth : MonoBehaviour
         if (supply == null || state == null || state.isDead)
             return false;
 
-        state.Refill(supply.SupplyType);
+        // Take the fertiliser from the player's inventory only once it has actually been poured.
+        bool canRefill = supply.SupplyType != CareSupplyType.Fertiliser
+            || PlayerProfile.Instance.TryUseFertiliser();
+        if (canRefill)
+            state.Refill(supply.SupplyType);
         UpdateLabel();
         // Save straight away so the refill is not lost if the app is closed.
         if (GardenManager.Instance != null)
@@ -253,7 +267,8 @@ public class PlantGrowth : MonoBehaviour
 
     private void Harvest()
     {
-        PlantHarvestStats.RecordHarvest(state.species);
+        // Counts the full grow on the player's account and rolls the random produce to sell.
+        PlayerProfile.Instance.RecordHarvest(state.species, hadCarefulCare: !state.ranOutOfWater);
         if (GardenManager.Instance != null)
             GardenManager.Instance.RemovePlant(state);
         // Harvesting removes the complete pot and plant object.

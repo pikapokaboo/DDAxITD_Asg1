@@ -64,6 +64,8 @@ public class PlantState
     // Real-time seconds spent with no water. The plant dies when this reaches the grace time.
     public float secondsWithoutCare;
     public bool isDead;
+    // True once the water has run out at any point. Plants that never ran dry get a luckier harvest roll.
+    public bool ranOutOfWater;
 
     // True while a watering can or fertiliser is pouring. Not saved: pouring never survives a restart.
     [NonSerialized] public bool isPaused;
@@ -214,7 +216,10 @@ public class PlantState
 
         // Snap exactly to the limit so rounding errors cannot leave tiny leftovers.
         if (days >= daysUntilWaterEmpty)
+        {
             waterReserve = 0f;
+            ranOutOfWater = true;
+        }
         if (days >= daysUntilFertiliserEmpty)
             fertiliserReserve = 0f;
         if (days >= daysUntilStageDone)

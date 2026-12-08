@@ -27,6 +27,9 @@ public class ImageTracker : MonoBehaviour
     // Names in this set are not shown again after the player uses those items.
     private HashSet<string> consumedPlaceables = new HashSet<string>();
 
+    // Species already reported as having no seeds left, so the message is not repeated every frame.
+    private HashSet<PlantSpecies> reportedNoSeeds = new HashSet<PlantSpecies>();
+
     private void Start()
     {
         if (trackedImageManager != null)
@@ -94,6 +97,13 @@ public class ImageTracker : MonoBehaviour
             if (grabObject != null && grabObject.isPickedUp)
                 return;
 
+            // A seed packet unlocks its plant for the account on the first scan. The seed only
+            // appears while the player owns one, so packets cannot be rescanned for free seeds.
+            PlantSeed seed = spawnedPrefab.GetComponentInChildren<PlantSeed>(true);
+            if (seed != null && trackedImage.trackingState == TrackingState.Tracking
+                && !spawnedPrefab.activeSelf && !CanShowSeed(seed.Species))
+                return;
+
             if (trackedImage.trackingState == TrackingState.Limited ||
                 trackedImage.trackingState == TrackingState.None)
             {
@@ -117,6 +127,24 @@ public class ImageTracker : MonoBehaviour
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Unlocks the species on the player's account if this is its first scan (which also gives
+    /// one free seed), then returns true if the player has a seed to show.
+    /// </summary>
+    private bool CanShowSeed(PlantSpecies species)
+    {
+        PlayerProfile profile = PlayerProfile.Instance;
+        profile.UnlockSeed(species);
+
+        if (profile.HasSeed(species))
+            return true;
+
+        // Tracking updates arrive every frame, so log this only once per species each session.
+        if (reportedNoSeeds.Add(species))
+            Debug.Log($"{species} is unlocked, but there are no {species} seeds left. Buy more in the shop.", this);
+        return false;
     }
 
     /// <summary>
