@@ -9,16 +9,28 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// Connects a simple email-and-password login screen to Firebase Authentication.
+/// Connects an email-and-password Login or Signup page to Firebase Authentication.
+/// The same script runs both pages: assign only the fields and buttons that page has.
 /// Assign the UI objects in the Inspector; this script connects the buttons for you.
 /// </summary>
 public class FirebaseLoginUI : MonoBehaviour
 {
+    // Firebase rejects passwords shorter than this, so we check it first and give a clearer message.
+    private const int MinimumPasswordLength = 6;
+
     [Header("Email and password fields")]
     [Tooltip("The field where the player enters their email address. Firebase uses this as the login name.")]
     [SerializeField] private TMP_InputField emailInput;
     [Tooltip("The field where the player enters their password. Set its Content Type to Password in the Inspector.")]
     [SerializeField] private TMP_InputField passwordInput;
+    [Tooltip("Signup page only: the 'Confirm Password' field. When assigned, signup checks both passwords match.")]
+    [SerializeField] private TMP_InputField confirmPasswordInput;
+
+    [Header("Page link")]
+    [Tooltip("Button that moves to the other page, such as the 'Sign-up here!' link on the Login page.")]
+    [SerializeField] private Button switchPageButton;
+    [Tooltip("Scene the page link opens, for example Signup on the Login page or Login on the Signup page.")]
+    [SerializeField] private string switchPageScene;
 
     [Header("Buttons")]
     [Tooltip("Button that signs an existing player in.")]
@@ -40,9 +52,15 @@ public class FirebaseLoginUI : MonoBehaviour
     [Tooltip("Optional text field that shows the signed-in player's email.")]
     [SerializeField] private TMP_Text signedInPlayerText;
 
+    [Header("Message colours")]
+    [Tooltip("Colour for progress messages such as 'Signing in...'.")]
+    [SerializeField] private Color infoColour = new Color(0.93f, 0.95f, 0.78f);
+    [Tooltip("Colour for problems such as a wrong password. A soft terracotta that matches the plant pot.")]
+    [SerializeField] private Color errorColour = new Color(0.96f, 0.6f, 0.45f);
+
     [Header("Optional scene changes")]
     [Tooltip("Optional scene to open after sign-in or sign-up. Leave blank to stay here.")]
-    [SerializeField] private string sceneAfterSignIn;
+    [SerializeField] private string sceneAfterSignIn = "GameScene";
     [Tooltip("Optional scene to open after sign-out. Leave blank to stay here.")]
     [SerializeField] private string sceneAfterSignOut;
 
@@ -57,6 +75,7 @@ public class FirebaseLoginUI : MonoBehaviour
         if (signUpButton != null) signUpButton.onClick.AddListener(SignUp);
         if (forgotPasswordButton != null) forgotPasswordButton.onClick.AddListener(SendPasswordReset);
         if (signOutButton != null) signOutButton.onClick.AddListener(SignOut);
+        if (switchPageButton != null) switchPageButton.onClick.AddListener(SwitchPage);
 
         UpdateButtonStates();
     }
@@ -76,6 +95,7 @@ public class FirebaseLoginUI : MonoBehaviour
         if (signUpButton != null) signUpButton.onClick.RemoveListener(SignUp);
         if (forgotPasswordButton != null) forgotPasswordButton.onClick.RemoveListener(SendPasswordReset);
         if (signOutButton != null) signOutButton.onClick.RemoveListener(SignOut);
+        if (switchPageButton != null) switchPageButton.onClick.RemoveListener(SwitchPage);
     }
 
     /// <summary>
@@ -90,14 +110,14 @@ public class FirebaseLoginUI : MonoBehaviour
             if (task.IsCanceled || task.IsFaulted)
             {
                 string details = task.Exception != null ? task.Exception.GetBaseException().Message : "The check was cancelled.";
-                SetStatus("Firebase could not start. Check the setup guide and Unity Console. " + details);
+                SetStatus("Firebase could not start. Check the setup guide and Unity Console. " + details, isError: true);
                 Debug.LogError("Firebase dependency check failed: " + details, this);
                 return;
             }
 
             if (task.Result != DependencyStatus.Available)
             {
-                SetStatus("Firebase is not ready on this device. Dependency status: " + task.Result);
+                SetStatus("Firebase is not ready on this device. Dependency status: " + task.Result, isError: true);
                 Debug.LogError("Firebase dependencies are not available: " + task.Result, this);
                 return;
             }
@@ -107,7 +127,8 @@ public class FirebaseLoginUI : MonoBehaviour
             firebaseReady = true;
             RefreshSignedInPanels();
             UpdateButtonStates();
-            SetStatus(auth.CurrentUser == null ? "Ready to sign in." : "You are already signed in.");
+            // Clear "Connecting..." so the page matches the design until the player does something.
+            SetStatus(string.Empty);
         });
     }
 
@@ -128,6 +149,8 @@ public class FirebaseLoginUI : MonoBehaviour
     public void SignUp()
     {
         if (!TryReadCredentials(requirePassword: true, out string email, out string password))
+            return;
+        if (!PasswordIsValidForSignup(password))
             return;
         if (!TryStartRequest())
             return;
@@ -173,6 +196,37 @@ public class FirebaseLoginUI : MonoBehaviour
         LoadOptionalScene(sceneAfterSignOut);
     }
 
+    /// <summary>Opens the other page, for example Login to Signup.</summary>
+    public void SwitchPage()
+    {
+        // Avoid leaving the page while Firebase is still answering a request.
+        if (requestInProgress)
+            return;
+
+        LoadOptionalScene(switchPageScene);
+    }
+
+    /// <summary>
+    /// Checks the signup password here first so the player gets a clear message before Firebase is asked.
+    /// </summary>
+    private bool PasswordIsValidForSignup(string password)
+    {
+        if (password.Length < MinimumPasswordLength)
+        {
+            SetStatus("Your password needs at least " + MinimumPasswordLength + " characters.", isError: true);
+            return false;
+        }
+
+        // Only the Signup page has a confirm field, so skip this check when none is assigned.
+        if (confirmPasswordInput != null && confirmPasswordInput.text != password)
+        {
+            SetStatus("The passwords do not match. Please type them again.", isError: true);
+            return false;
+        }
+
+        return true;
+    }
+
     private void CompleteSignIn(Task<AuthResult> task, string successMessage)
     {
         FinishRequest();
@@ -216,19 +270,19 @@ public class FirebaseLoginUI : MonoBehaviour
         {
             SetStatus(requirePassword
                 ? "Assign the email and password input fields in the Inspector."
-                : "Assign the email input field in the Inspector.");
+                : "Assign the email input field in the Inspector.", isError: true);
             return false;
         }
 
         if (string.IsNullOrWhiteSpace(email))
         {
-            SetStatus("Enter your email address.");
+            SetStatus("Enter your email address.", isError: true);
             return false;
         }
 
         if (requirePassword && string.IsNullOrEmpty(password))
         {
-            SetStatus("Enter your password.");
+            SetStatus("Enter your password.", isError: true);
             return false;
         }
 
@@ -239,7 +293,7 @@ public class FirebaseLoginUI : MonoBehaviour
     {
         if (!firebaseReady || auth == null)
         {
-            SetStatus("Firebase is still connecting. Please wait a moment and try again.");
+            SetStatus("Firebase is still connecting. Please wait a moment and try again.", isError: true);
             return false;
         }
 
@@ -265,6 +319,9 @@ public class FirebaseLoginUI : MonoBehaviour
         if (forgotPasswordButton != null) forgotPasswordButton.interactable = canUseAuth;
         if (signOutButton != null)
             signOutButton.interactable = canUseAuth && auth != null && auth.CurrentUser != null;
+
+        // Changing pages does not need Firebase, so only block it while a request is running.
+        if (switchPageButton != null) switchPageButton.interactable = !requestInProgress;
     }
 
     private void ShowFirebaseError(Exception exception, string action)
@@ -275,7 +332,7 @@ public class FirebaseLoginUI : MonoBehaviour
             ? GetFriendlyError((AuthError)firebaseException.ErrorCode, action, baseException.Message)
             : "Could not finish " + action + ". Check your connection and try again.";
 
-        SetStatus(message);
+        SetStatus(message, isError: true);
         Debug.LogWarning("Firebase Authentication error: " + (baseException != null ? baseException : exception), this);
     }
 
@@ -319,7 +376,7 @@ public class FirebaseLoginUI : MonoBehaviour
 
         if (!Application.CanStreamedLevelBeLoaded(sceneName))
         {
-            SetStatus("Scene '" + sceneName + "' is not in Build Profiles. Add it there or clear the scene field.");
+            SetStatus("Scene '" + sceneName + "' is not in Build Profiles. Add it there or clear the scene field.", isError: true);
             Debug.LogWarning("Firebase login scene is not in the build: " + sceneName, this);
             return;
         }
@@ -327,9 +384,13 @@ public class FirebaseLoginUI : MonoBehaviour
         SceneManager.LoadScene(sceneName);
     }
 
-    private void SetStatus(string message)
+    /// <summary>Shows a message under the form, coloured to show whether it is a problem.</summary>
+    private void SetStatus(string message, bool isError = false)
     {
-        if (statusText != null)
-            statusText.text = message;
+        if (statusText == null)
+            return;
+
+        statusText.text = message;
+        statusText.color = isError ? errorColour : infoColour;
     }
 }
