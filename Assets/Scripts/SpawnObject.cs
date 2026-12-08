@@ -45,6 +45,16 @@ public class SpawnObject : MonoBehaviour
     {
         spawnedObjects.RemoveAll(obj => obj == null);
 
+        // Watering cans are free, but fertiliser must be bought first. It is only taken from the
+        // inventory once poured, so spawning one to look at costs nothing.
+        CareSupply prefabSupply = objectToSpawn.GetComponent<CareSupply>();
+        if (prefabSupply != null && prefabSupply.SupplyType == CareSupplyType.Fertiliser
+            && !PlayerProfile.Instance.HasFertiliser)
+        {
+            Debug.Log("No fertiliser left. Buy more in the shop.");
+            return;
+        }
+
         if (spawnedObjects.Count >= maxSpawnedObjects && !MakeRoomForNewObject())
             return;
 

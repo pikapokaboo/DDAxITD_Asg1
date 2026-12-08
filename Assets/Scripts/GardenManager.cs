@@ -8,7 +8,8 @@ using UnityEngine.XR.ARFoundation;
 /// <summary>
 /// Looks after every planted pot, including while the app is in the background or closed.
 /// - Runs one "garden clock" based on the phone's real date and time, so time away still counts.
-/// - Saves all plants to a file on the phone and respawns them when the game opens again.
+/// - Saves all plants to a file on the phone (one per account) and respawns them when the game opens again.
+/// - Tells the Player Profile when a plant dies, so the account's "plants killed" count stays correct.
 /// - Schedules phone notifications for plants that need care, are dying, or are ready to harvest.
 /// Add one Garden Manager to the game scene.
 /// </summary>
@@ -66,7 +67,40 @@ public class GardenManager : MonoBehaviour
     public Vector3 TimerLocalPosition { get; private set; } = Vector3.up;
     public Quaternion TimerLocalRotation { get; private set; } = Quaternion.identity;
 
-    private string SaveFilePath => Path.Combine(Application.persistentDataPath, SaveFileName);
+    // Each account gets its own garden file, so two players sharing a phone keep separate gardens.
+    // Without a signed-in player (testing in the Editor) the original shared file is used.
+    // The path is fixed when the garden loads, so the last save still reaches the right file
+    // even if the player signs out while leaving the scene.
+    private string loadedSaveFilePath;
+    private string SaveFilePath => loadedSaveFilePath
+        ?? Path.Combine(Application.persistentDataPath, SaveFileNameForPlayer());
+
+    private static string SaveFileNameForPlayer()
+    {
+        string userId = PlayerProfile.SignedInUserId;
+        return string.IsNullOrEmpty(userId) ? SaveFileName : $"garden_save_{userId}.json";
+    }
+
+    /// <summary>
+    /// Gardens saved before accounts existed used one shared file. The first player to sign in
+    /// on this phone takes it over, so their existing plants are not lost.
+    /// </summary>
+    private void MoveSharedSaveToPlayer()
+    {
+        string sharedPath = Path.Combine(Application.persistentDataPath, SaveFileName);
+        if (SaveFilePath == sharedPath || File.Exists(SaveFilePath) || !File.Exists(sharedPath))
+            return;
+
+        try
+        {
+            File.Move(sharedPath, SaveFilePath);
+            Debug.Log("Moved the existing garden save to the signed-in player's account.", this);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning("Could not move the old garden save: " + exception.Message, this);
+        }
+    }
 
     private void Awake()
     {
@@ -179,8 +213,16 @@ public class GardenManager : MonoBehaviour
 
         foreach (PlantState plant in plants)
         {
-            if (!plant.isPaused)
-                plant.Advance(secondsPassed, GetRules(plant.species));
+            if (plant.isPaused)
+                continue;
+
+            bool wasAlive = !plant.isDead;
+            plant.Advance(secondsPassed, GetRules(plant.species));
+
+            // Count each death once, at the moment it happens. This includes plants that died while
+            // the app was closed, because the time away is applied here too.
+            if (wasAlive && plant.isDead)
+                PlayerProfile.Instance.RecordPlantDeath(plant.species);
         }
     }
 
@@ -221,6 +263,8 @@ public class GardenManager : MonoBehaviour
     private void LoadGarden()
     {
         clockUtc = DateTime.UtcNow;
+        loadedSaveFilePath = Path.Combine(Application.persistentDataPath, SaveFileNameForPlayer());
+        MoveSharedSaveToPlayer();
         if (plantCatalog == null || !File.Exists(SaveFilePath))
             return;
 
@@ -350,16 +394,15 @@ public class GardenManager : MonoBehaviour
         string plantName = plant.species.ToString();
         DateTime now = DateTime.UtcNow;
 
-        // 1. The moment a reserve runs out and growth stops.
+        // 1. The moment the water runs out and growth stops. (Fertiliser is optional, so no alert for it.)
         if (forecast.secondsUntilNeedsCare >= 0f)
         {
             DateTime needsCareTime = clockUtc.AddSeconds(forecast.secondsUntilNeedsCare);
             if (needsCareTime > now)
             {
-                string needs = DescribeNeeds(forecast.willNeedWater, forecast.willNeedFertiliser);
                 PlantNotifications.Schedule(needsCareTime,
-                    $"Your {plantName} plant needs {needs}!",
-                    $"Give it {needs} within {FormatMinutes(rules.deathGraceSeconds / 60f)} or it will die.");
+                    $"Your {plantName} plant needs water!",
+                    $"Give it water within {FormatMinutes(rules.deathGraceSeconds / 60f)} or it will die.");
             }
         }
 
@@ -374,11 +417,10 @@ public class GardenManager : MonoBehaviour
 
             if (deathTime > warningTime)
             {
-                string needs = DescribeNeeds(forecast.diesWithoutWater, forecast.diesWithoutFertiliser);
                 float minutesLeft = (float)(deathTime - warningTime).TotalMinutes;
                 PlantNotifications.Schedule(warningTime,
                     $"Your {plantName} plant is dying!",
-                    $"Give it {needs} in the next {FormatMinutes(minutesLeft)} to save it.");
+                    $"Give it water in the next {FormatMinutes(minutesLeft)} to save it.");
             }
         }
 
@@ -393,13 +435,6 @@ public class GardenManager : MonoBehaviour
                     "Open your garden to harvest it.");
             }
         }
-    }
-
-    private static string DescribeNeeds(bool water, bool fertiliser)
-    {
-        if (water && fertiliser)
-            return "water and fertiliser";
-        return water ? "water" : "fertiliser";
     }
 
     private static string FormatMinutes(float minutes)

@@ -189,6 +189,8 @@ public class FirebaseLoginUI : MonoBehaviour
         if (!TryStartRequest())
             return;
 
+        // Save and forget the player's data first, while the account is still signed in.
+        PlayerProfile.Instance.SignOut();
         auth.SignOut();
         FinishRequest();
         RefreshSignedInPanels();
@@ -229,16 +231,29 @@ public class FirebaseLoginUI : MonoBehaviour
 
     private void CompleteSignIn(Task<AuthResult> task, string successMessage)
     {
-        FinishRequest();
         if (task.IsCanceled || task.IsFaulted)
         {
+            FinishRequest();
             ShowFirebaseError(task.Exception, "signing in");
             return;
         }
 
         RefreshSignedInPanels();
-        SetStatus(successMessage);
-        LoadOptionalScene(sceneAfterSignIn);
+        SetStatus(successMessage + " Loading your garden...");
+
+        // Load the account's coins, seeds and records before entering the game, so the game never
+        // starts on empty data. The request stays "in progress" so buttons cannot be pressed twice.
+        PlayerProfile.Instance.LoadForUser(auth.CurrentUser, (loaded, errorMessage) =>
+        {
+            FinishRequest();
+            if (!loaded)
+            {
+                SetStatus(errorMessage, isError: true);
+                return;
+            }
+
+            LoadOptionalScene(sceneAfterSignIn);
+        });
     }
 
     private void OnAuthStateChanged(object sender, EventArgs eventArgs)
