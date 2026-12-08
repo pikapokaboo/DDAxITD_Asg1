@@ -43,9 +43,9 @@ public class BasePotSeedPlanter : MonoBehaviour
     [SerializeField] private GameObject chiliStage3DeadPrefab;
 
     [Header("Plant death")]
-    [Tooltip("In-game days a plant can go without water or fertiliser before it dies. Uses the same " +
+    [Tooltip("In-game days a plant can go without water before it dies. Uses the same " +
              "game-time setting as growth (at 60 seconds per day, 30 days = 30 real minutes). " +
-             "The countdown starts when either supply runs out and resets once both are refilled.")]
+             "The countdown starts when the water runs out and resets once it is watered.")]
     [SerializeField, Min(0.01f)] private float daysWithoutCareBeforeDeath = 30f;
 
     [Header("Days from one visual stage to the next")]
@@ -60,16 +60,21 @@ public class BasePotSeedPlanter : MonoBehaviour
     [Header("Care intervals (game days per refill)")]
     [Tooltip("How many in-game days a full water reserve lasts. Larger values mean less frequent watering.")]
     [SerializeField, Min(1f)] private float bananaWaterDaysPerRefill = 28f;
-    [Tooltip("How many in-game days a full fertiliser reserve lasts. Larger values mean less frequent fertilising.")]
+    [Tooltip("How many in-game days one dose of fertiliser keeps speeding up a banana plant.")]
     [SerializeField, Min(1f)] private float bananaFertiliserDaysPerRefill = 56f;
     [Tooltip("Cacti use water more slowly than the other plants.")]
     [SerializeField, Min(1f)] private float cactusWaterDaysPerRefill = 120f;
-    [Tooltip("How many in-game days a full fertiliser reserve lasts for a cactus.")]
+    [Tooltip("How many in-game days one dose of fertiliser keeps speeding up a cactus.")]
     [SerializeField, Min(1f)] private float cactusFertiliserDaysPerRefill = 90f;
     [Tooltip("How many in-game days a full water reserve lasts for a chili plant.")]
     [SerializeField, Min(1f)] private float chiliWaterDaysPerRefill = 18f;
-    [Tooltip("How many in-game days a full fertiliser reserve lasts for a chili plant.")]
+    [Tooltip("How many in-game days one dose of fertiliser keeps speeding up a chili plant.")]
     [SerializeField, Min(1f)] private float chiliFertiliserDaysPerRefill = 32f;
+
+    [Header("Fertiliser boost")]
+    [Tooltip("How much faster a fertilised plant grows. 2 = twice as fast. Fertiliser is optional: " +
+             "plants never die without it, and the boost does not use up any extra water.")]
+    [SerializeField, Min(1f)] private float fertiliserGrowthMultiplier = 2f;
 
     private bool hasPlanted;
 
@@ -272,6 +277,7 @@ public class BasePotSeedPlanter : MonoBehaviour
         PlantCareRules rules = new PlantCareRules
         {
             secondsPerGameDay = secondsPerGameDay,
+            fertiliserGrowthMultiplier = fertiliserGrowthMultiplier,
             // Convert game days into real seconds so death follows the game-time setting.
             deathGraceSeconds = daysWithoutCareBeforeDeath * secondsPerGameDay
         };

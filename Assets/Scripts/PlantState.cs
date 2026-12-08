@@ -11,8 +11,11 @@ public struct PlantCareRules
     public float stage1To2Days;
     public float stage2To3Days;
     public float waterDaysPerRefill;
+    // How many in-game days one dose of fertiliser keeps speeding up growth.
     public float fertiliserDaysPerRefill;
-    // Real-time seconds a plant can stay without water or fertiliser before it dies.
+    // How much faster a fertilised plant grows, for example 2 = twice as fast.
+    public float fertiliserGrowthMultiplier;
+    // Real-time seconds a plant can stay without water before it dies.
     public float deathGraceSeconds;
 
     /// <summary>How many in-game days the given stage lasts before the next one appears.</summary>
@@ -33,17 +36,14 @@ public struct PlantCareRules
 public struct PlantForecast
 {
     public float secondsUntilNeedsCare;
-    public bool willNeedWater;
-    public bool willNeedFertiliser;
     public float secondsUntilDeath;
-    public bool diesWithoutWater;
-    public bool diesWithoutFertiliser;
     public float secondsUntilFullyGrown;
 }
 
 /// <summary>
-/// Everything that needs remembering about one planted pot: its species, stage, hidden water and
-/// fertiliser reserves, and how long it has gone without care.
+/// Everything that needs remembering about one planted pot: its species, stage, hidden water
+/// reserve, fertiliser boost, and how long it has gone without water.
+/// Water keeps the plant alive. Fertiliser is optional: it only makes the plant grow faster.
 /// This is plain data (no GameObject), so it can be saved to a file and moved forward in time
 /// even while the plant is not visible, such as when the app was closed.
 /// </summary>
@@ -58,8 +58,10 @@ public class PlantState
     public float daysIntoStage;
     // 1 = full, 0 = empty.
     public float waterReserve = 1f;
-    public float fertiliserReserve = 1f;
-    // Real-time seconds spent with an empty reserve. The plant dies when this reaches the grace time.
+    // How much fertiliser boost is left. New seedlings start with none: the player adds it.
+    // (The name is kept as it was so older save files still load.)
+    public float fertiliserReserve;
+    // Real-time seconds spent with no water. The plant dies when this reaches the grace time.
     public float secondsWithoutCare;
     public bool isDead;
 
@@ -69,8 +71,9 @@ public class PlantState
     public bool IsFullyGrown => stage >= FinalStage;
     public bool IsGrowing => !isDead && !IsFullyGrown;
     public bool NeedsWater => waterReserve <= 0f;
-    public bool NeedsFertiliser => fertiliserReserve <= 0f;
-    public bool NeedsCare => NeedsWater || NeedsFertiliser;
+    // Only water is required to survive, so "needs care" now just means "needs water".
+    public bool NeedsCare => NeedsWater;
+    public bool IsFertilised => fertiliserReserve > 0f;
 
     /// <summary>Creates the state for a seed that has just been planted.</summary>
     public static PlantState CreateSeedling(PlantSpecies plantSpecies)
@@ -78,11 +81,26 @@ public class PlantState
         return new PlantState { species = plantSpecies };
     }
 
-    /// <summary>Real-time seconds until the current stage is finished.</summary>
+    /// <summary>Real-time seconds until the current stage is finished, counting any fertiliser boost.</summary>
     public float SecondsUntilNextStage(PlantCareRules rules)
     {
-        float daysLeft = Mathf.Max(0f, rules.DaysToFinishStage(stage) - daysIntoStage);
+        float growthDaysLeft = Mathf.Max(0f, rules.DaysToFinishStage(stage) - daysIntoStage);
+        float multiplier = GrowthMultiplier(rules);
+
+        // The boost lasts a set number of real game days; it covers this much growth.
+        float boostDaysLeft = fertiliserReserve * rules.fertiliserDaysPerRefill;
+        float growthDuringBoost = boostDaysLeft * multiplier;
+
+        float daysLeft = growthDaysLeft <= growthDuringBoost
+            ? growthDaysLeft / multiplier                          // Finishes while still fertilised.
+            : boostDaysLeft + (growthDaysLeft - growthDuringBoost); // Boost runs out, then normal speed.
         return daysLeft * rules.secondsPerGameDay;
+    }
+
+    /// <summary>How many growth days pass per in-game day: faster while fertilised.</summary>
+    private float GrowthMultiplier(PlantCareRules rules)
+    {
+        return IsFertilised ? Mathf.Max(1f, rules.fertiliserGrowthMultiplier) : 1f;
     }
 
     /// <summary>Real-time seconds left before a neglected plant dies.</summary>
@@ -91,7 +109,7 @@ public class PlantState
         return Mathf.Max(0f, rules.deathGraceSeconds - secondsWithoutCare);
     }
 
-    /// <summary>Fills one reserve. The death countdown resets once neither reserve is empty.</summary>
+    /// <summary>Fills the water reserve or the fertiliser boost. Watering resets the death countdown.</summary>
     public void Refill(CareSupplyType supplyType)
     {
         if (supplyType == CareSupplyType.Water)
@@ -110,7 +128,7 @@ public class PlantState
     public void Advance(float realSeconds, PlantCareRules rules)
     {
         // Spend the time in pieces, stopping at each moment where something changes:
-        // a stage finishes, a reserve runs out, or the plant dies.
+        // a stage finishes, the water or fertiliser runs out, or the plant dies.
         int safetyLimit = 100;
         while (realSeconds > 0f && IsGrowing && safetyLimit-- > 0)
             realSeconds -= AdvanceToNextChange(realSeconds, rules);
@@ -140,19 +158,11 @@ public class PlantState
             secondsFromNow += future.AdvanceToNextChange(float.PositiveInfinity, rules);
 
             if (!neededCareBefore && future.NeedsCare && future.IsGrowing)
-            {
                 forecast.secondsUntilNeedsCare = secondsFromNow;
-                forecast.willNeedWater = future.NeedsWater;
-                forecast.willNeedFertiliser = future.NeedsFertiliser;
-            }
         }
 
         if (future.isDead)
-        {
             forecast.secondsUntilDeath = secondsFromNow;
-            forecast.diesWithoutWater = future.NeedsWater;
-            forecast.diesWithoutFertiliser = future.NeedsFertiliser;
-        }
         else if (future.IsFullyGrown && !IsFullyGrown)
         {
             forecast.secondsUntilFullyGrown = secondsFromNow;
@@ -167,7 +177,7 @@ public class PlantState
     /// </summary>
     private float AdvanceToNextChange(float realSeconds, PlantCareRules rules)
     {
-        // With an empty reserve the plant does not grow; only the death countdown runs.
+        // With no water the plant does not grow; only the death countdown runs.
         if (NeedsCare)
         {
             float secondsUsed = Mathf.Min(realSeconds, SecondsUntilDeath(rules));
@@ -177,26 +187,37 @@ public class PlantState
             return secondsUsed;
         }
 
-        // Growing: both reserves drain while the stage timer counts up.
-        float daysAvailable = realSeconds / rules.secondsPerGameDay;
-        float daysLeftInStage = rules.DaysToFinishStage(stage) - daysIntoStage;
-        float daysUntilWaterEmpty = waterReserve * rules.waterDaysPerRefill;
-        float daysUntilFertiliserEmpty = fertiliserReserve * rules.fertiliserDaysPerRefill;
+        // The plant has water, so no death countdown is running.
+        secondsWithoutCare = 0f;
 
-        float days = Mathf.Min(Mathf.Min(daysAvailable, daysLeftInStage),
+        // "days" below are in-game days on the clock. Water and fertiliser drain by clock time,
+        // but growth is multiplied while fertilised. So fertiliser shortens the growing time
+        // without using up any extra water.
+        bool wasFertilised = IsFertilised;
+        float multiplier = GrowthMultiplier(rules);
+        float daysAvailable = realSeconds / rules.secondsPerGameDay;
+        float daysUntilStageDone = (rules.DaysToFinishStage(stage) - daysIntoStage) / multiplier;
+        float daysUntilWaterEmpty = waterReserve * rules.waterDaysPerRefill;
+        // Only stop at the moment the boost ends if there is a boost to end.
+        float daysUntilFertiliserEmpty = wasFertilised
+            ? fertiliserReserve * rules.fertiliserDaysPerRefill
+            : float.PositiveInfinity;
+
+        float days = Mathf.Min(Mathf.Min(daysAvailable, daysUntilStageDone),
             Mathf.Min(daysUntilWaterEmpty, daysUntilFertiliserEmpty));
         days = Mathf.Max(0f, days);
 
-        daysIntoStage += days;
+        daysIntoStage += days * multiplier;
         waterReserve = Mathf.Max(0f, waterReserve - days / rules.waterDaysPerRefill);
-        fertiliserReserve = Mathf.Max(0f, fertiliserReserve - days / rules.fertiliserDaysPerRefill);
+        if (wasFertilised)
+            fertiliserReserve = Mathf.Max(0f, fertiliserReserve - days / rules.fertiliserDaysPerRefill);
 
         // Snap exactly to the limit so rounding errors cannot leave tiny leftovers.
         if (days >= daysUntilWaterEmpty)
             waterReserve = 0f;
         if (days >= daysUntilFertiliserEmpty)
             fertiliserReserve = 0f;
-        if (days >= daysLeftInStage)
+        if (days >= daysUntilStageDone)
         {
             stage++;
             daysIntoStage = 0f;

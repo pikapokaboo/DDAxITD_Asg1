@@ -9,7 +9,7 @@ using UnityEngine.InputSystem;
 /// The Garden Manager moves the state forward in time. This component reacts by:
 /// - updating the floating label (countdown, care needed, time left before death),
 /// - swapping to the next stage or the dead model with an animation,
-/// - accepting water and fertiliser,
+/// - accepting water (needed to survive) and fertiliser (speeds up growth),
 /// - harvesting a fully grown plant, or clearing a dead one back to an empty pot, when tapped.
 /// Added automatically when a seed is planted or a saved plant is restored.
 /// </summary>
@@ -200,17 +200,18 @@ public class PlantGrowth : MonoBehaviour
         if (shownStage >= PlantState.FinalStage)
             return "Fully grown\nTap to harvest";
 
-        // Growth is paused: show what is missing and how long until the plant dies.
+        // Growth is paused without water: show how long until the plant dies.
         if (state.NeedsCare)
         {
             isWarning = true;
-            string needs = state.NeedsWater && state.NeedsFertiliser
-                ? "Needs Water\nNeeds Fertiliser"
-                : state.NeedsWater ? "Needs Water" : "Needs Fertiliser";
-            return $"{needs}\nDies in {FormatTime(state.SecondsUntilDeath(rules))}";
+            return $"Needs Water\nDies in {FormatTime(state.SecondsUntilDeath(rules))}";
         }
 
-        return $"Next stage\n{FormatTime(state.SecondsUntilNextStage(rules))}";
+        string countdown = $"Next stage\n{FormatTime(state.SecondsUntilNextStage(rules))}";
+        // Let the player see the fertiliser is working; the countdown above already includes the boost.
+        return state.IsFertilised
+            ? $"{countdown}\nFertilised x{rules.fertiliserGrowthMultiplier:0.#}"
+            : countdown;
     }
 
     private static string FormatTime(float seconds)

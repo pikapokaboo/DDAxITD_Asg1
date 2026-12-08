@@ -350,16 +350,15 @@ public class GardenManager : MonoBehaviour
         string plantName = plant.species.ToString();
         DateTime now = DateTime.UtcNow;
 
-        // 1. The moment a reserve runs out and growth stops.
+        // 1. The moment the water runs out and growth stops. (Fertiliser is optional, so no alert for it.)
         if (forecast.secondsUntilNeedsCare >= 0f)
         {
             DateTime needsCareTime = clockUtc.AddSeconds(forecast.secondsUntilNeedsCare);
             if (needsCareTime > now)
             {
-                string needs = DescribeNeeds(forecast.willNeedWater, forecast.willNeedFertiliser);
                 PlantNotifications.Schedule(needsCareTime,
-                    $"Your {plantName} plant needs {needs}!",
-                    $"Give it {needs} within {FormatMinutes(rules.deathGraceSeconds / 60f)} or it will die.");
+                    $"Your {plantName} plant needs water!",
+                    $"Give it water within {FormatMinutes(rules.deathGraceSeconds / 60f)} or it will die.");
             }
         }
 
@@ -374,11 +373,10 @@ public class GardenManager : MonoBehaviour
 
             if (deathTime > warningTime)
             {
-                string needs = DescribeNeeds(forecast.diesWithoutWater, forecast.diesWithoutFertiliser);
                 float minutesLeft = (float)(deathTime - warningTime).TotalMinutes;
                 PlantNotifications.Schedule(warningTime,
                     $"Your {plantName} plant is dying!",
-                    $"Give it {needs} in the next {FormatMinutes(minutesLeft)} to save it.");
+                    $"Give it water in the next {FormatMinutes(minutesLeft)} to save it.");
             }
         }
 
@@ -393,13 +391,6 @@ public class GardenManager : MonoBehaviour
                     "Open your garden to harvest it.");
             }
         }
-    }
-
-    private static string DescribeNeeds(bool water, bool fertiliser)
-    {
-        if (water && fertiliser)
-            return "water and fertiliser";
-        return water ? "water" : "fertiliser";
     }
 
     private static string FormatMinutes(float minutes)
