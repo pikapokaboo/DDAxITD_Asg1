@@ -61,8 +61,7 @@ Planterra promotes a real seed store. Players scan the image on a real seed pack
 
 | Login / Sign Up | Main Menu | AR Garden | Shop | Archive |
 | --- | --- | --- | --- | --- |
-| <img width="182" height="406" alt="image" src="https://github.com/user-attachments/assets/aa16dbeb-38c9-451a-a491-849056b1dd9c" />
- | <img width="182" height="409" alt="image" src="https://github.com/user-attachments/assets/44e2607a-fbf1-48f0-8e5f-2a11d2677805" />
+| <img width="182" height="406" alt="image" src="https://github.com/user-attachments/assets/aa16dbeb-38c9-451a-a491-849056b1dd9c" /> | <img width="182" height="409" alt="image" src="https://github.com/user-attachments/assets/44e2607a-fbf1-48f0-8e5f-2a11d2677805" />
  | _image_ | _image_ | _image_
  |
 
