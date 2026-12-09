@@ -22,7 +22,7 @@
         "createdAtUnixMs": { ".validate": "newData.isNumber() && (!data.exists() || newData.val() === data.val())" },
         "lastSavedAtUnixMs": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
 
-        "coins": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0" },
+        "coins": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9999 && newData.val() % 1 === 0" },
         "totalCoinsEarned": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && (data.exists() ? newData.val() >= data.val() && newData.val() - data.val() <= 5000 : newData.val() >= 0 && newData.val() <= 1000)" },
 
         "plantsKilled": { ".validate": "newData.isNumber() && newData.val() >= 0 && (!data.exists() || newData.val() >= data.val())" },

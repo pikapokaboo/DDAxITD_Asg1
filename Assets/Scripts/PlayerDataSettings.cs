@@ -46,7 +46,10 @@ public class PlayerDataSettings : ScriptableObject
 
     [Header("Shop")]
     [Tooltip("Coins to buy one fertiliser. Seed prices are on each plant's asset.")]
-    [SerializeField, Min(0)] private int fertiliserPrice = 30;
+    [SerializeField, Min(0)] private int fertiliserPrice = 15;
+    [Tooltip("The most coins a player can hold. The coin box on screen fits 4 digits, so keep this at 9999 or less. " +
+             "The database rules also check this limit, so change both together.")]
+    [SerializeField, Min(1)] private int maxCoins = 9999;
     [Tooltip("The most fertiliser a player can hold. The database rules also check this limit (99), so change both together.")]
     [SerializeField, Min(1)] private int maxFertiliser = 99;
 
@@ -56,8 +59,8 @@ public class PlayerDataSettings : ScriptableObject
     [Tooltip("The most pots a player can own.")]
     [SerializeField, Min(1)] private int maxPots = 5;
     [Tooltip("Each pot costs this much more than the last: the next pot costs this times the pots already owned. " +
-             "With 100, the 2nd pot costs 100, the 3rd 200, the 4th 300 and the 5th 400.")]
-    [SerializeField, Min(0)] private int potPriceStep = 100;
+             "With 150, the 2nd pot costs 150, the 3rd 300, the 4th 450 and the 5th 600.")]
+    [SerializeField, Min(0)] private int potPriceStep = 150;
 
     [Header("Harvest roll")]
     [Tooltip("The quality tiers a harvest can roll, with their chances and price multipliers.")]
@@ -85,7 +88,7 @@ public class PlayerDataSettings : ScriptableObject
 
     [Header("Daily reward")]
     [Tooltip("Coins for signing in on a new day, on the first day of a streak.")]
-    [SerializeField, Min(0)] private int dailyRewardCoins = 10;
+    [SerializeField, Min(0)] private int dailyRewardCoins = 20;
     [Tooltip("Extra coins for each day in a row the player signs in.")]
     [SerializeField, Min(0)] private int dailyRewardBonusPerStreakDay = 5;
     [Tooltip("The streak bonus stops growing after this many days in a row.")]
@@ -105,6 +108,7 @@ public class PlayerDataSettings : ScriptableObject
     public int StartingCoins => startingCoins;
     public int StartingFertiliser => startingFertiliser;
     public int FertiliserPrice => fertiliserPrice;
+    public int MaxCoins => maxCoins;
     public int MaxFertiliser => maxFertiliser;
     public int MaxPots => maxPots;
     // Never more than the limit, even if the Inspector values disagree.

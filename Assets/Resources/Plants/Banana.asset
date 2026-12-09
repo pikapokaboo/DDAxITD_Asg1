@@ -40,8 +40,8 @@ MonoBehaviour:
   stage2To3Days: 240
   waterDaysPerRefill: 28
   fertiliserDaysPerRefill: 56
-  seedPrice: 50
-  sellPricePerItem: 12
-  minYield: 4
-  maxYield: 9
+  seedPrice: 40
+  sellPricePerItem: 14
+  minYield: 5
+  maxYield: 8
   gramsPerItem: 120

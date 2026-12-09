@@ -42,6 +42,6 @@ MonoBehaviour:
   fertiliserDaysPerRefill: 32
   seedPrice: 20
   sellPricePerItem: 3
-  minYield: 6
-  maxYield: 20
+  minYield: 8
+  maxYield: 16
   gramsPerItem: 15

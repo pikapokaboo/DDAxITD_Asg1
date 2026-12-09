@@ -15,8 +15,9 @@ MonoBehaviour:
   databaseUrl: https://ddaxitd-asg1-b2a58-default-rtdb.asia-southeast1.firebasedatabase.app/
   startingCoins: 100
   startingFertiliser: 1
-  fertiliserPrice: 30
+  fertiliserPrice: 15
+  maxCoins: 9999
   maxFertiliser: 99
   startingPots: 1
   maxPots: 5
-  potPriceStep: 100
+  potPriceStep: 150

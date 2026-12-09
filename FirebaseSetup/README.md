@@ -31,7 +31,7 @@ The rules:
 - Let each player read and write only their own `users/{uid}` and `gardens/{uid}`.
 - Let each player read only their own `admins/{uid}` entry, so the game can tell if they are an admin. Admins can read the whole `admins` list, so the website can leave admins out of leaderboards. Nobody can write to `admins` from the game or website: only the console can.
 - Reject a save where coins go up by more than `totalCoinsEarned` went up. Coins cannot appear from nowhere.
-- Reject a save that lowers `totalCoinsEarned`, `plantsKilled`, `pots` or any `fullyGrown` count, or saves negative coins, seeds or fertiliser.
+- Reject a save that lowers `totalCoinsEarned`, `plantsKilled`, `pots` or any `fullyGrown` count, or saves negative coins, seeds or fertiliser. Coins are capped at 9999 (the in-game wallet limit).
 - Light limits against editing a save by hand: `pots` and each plant's `seeds` must be whole numbers from 0 to 5 (a player only holds as many seeds as empty pots), `fertiliser` from 0 to 99, and an unlocked seed cannot be locked again. This is a school proof of concept, so the rules stop casual cheating, not a determined player.
 - Reject a save dated in the future. This stops clock cheating on the server side too.
 - Index `users` by `totalCoinsEarned`, `plantsKilled`, `lastSavedAtUnixMs` and `biggestHarvest/sizeMultiplier`, so the website can sort leaderboards quickly.

@@ -234,6 +234,8 @@ public class PlayerProfile : MonoBehaviour
         loadedData.FillMissingParts();
         // Saves from before pots existed have no pots, so give them the starting amount.
         loadedData.pots = Mathf.Max(loadedData.pots, PlayerDataSettings.Current.StartingPots);
+        // Saves from before the wallet limit could hold more coins; trim them so the database accepts the next save.
+        loadedData.coins = Mathf.Min(loadedData.coins, PlayerDataSettings.Current.MaxCoins);
         // Keep the email up to date so the website can show who the account belongs to.
         loadedData.email = user.Email;
 
@@ -368,16 +370,29 @@ public class PlayerProfile : MonoBehaviour
 
     // ---------- Coins ----------
 
-    /// <summary>Adds coins the player earned, such as from selling produce.</summary>
+    /// <summary>
+    /// Adds coins the player earned, such as from selling produce. The wallet holds at most MaxCoins
+    /// (9999 by default, see PlayerDataSettings); coins over that are lost and a "Wallet full" toast explains why.
+    /// </summary>
     public void EarnCoins(int amount)
     {
         if (amount <= 0)
             return;
 
-        data.coins += amount;
-        data.totalCoinsEarned += amount;
-        MarkChanged();
-        GameSounds.PlayMoney();
+        int maxCoins = PlayerDataSettings.Current.MaxCoins;
+        int received = Mathf.Clamp(maxCoins - data.coins, 0, amount);
+
+        if (received > 0)
+        {
+            data.coins += received;
+            // Only coins that really reached the wallet count towards the lifetime total.
+            data.totalCoinsEarned += received;
+            MarkChanged();
+            GameSounds.PlayMoney();
+        }
+
+        if (received < amount)
+            GameToast.Show($"Wallet full! You can hold up to {maxCoins} coins, so {amount - received} coins were lost. Spend some in the shop.");
     }
 
     /// <summary>Takes coins if the player has enough. Returns false and changes nothing if not.</summary>

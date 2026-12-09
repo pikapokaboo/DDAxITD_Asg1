@@ -78,6 +78,84 @@ Plants keep growing while the app is closed, and the phone sends a reminder befo
 
 ---
 
+## Mechanics and stats (for min-maxers)
+
+All the numbers behind the game, for players who want to optimise. One in-game day is **one real minute**. Values are set in `Assets/Resources/PlayerDataSettings.asset` and the plant assets in `Assets/Resources/Plants`.
+
+### Plants
+
+| | Chili | Banana | Cactus |
+| --- | --- | --- | --- |
+| Seed price | 20 | 40 | 80 |
+| Time to fully grown | 2 h 11 min | 6 h | 12 h 10 min |
+| Water lasts | 18 min | 28 min | 2 h |
+| Waterings for a "never dry" grow | ~7 | ~12 | ~6 |
+| Coins per item | 3 | 14 | 80 |
+| Items per harvest | 8 to 16 | 5 to 8 | 2 to 3 |
+| Average sale (never dry) | ~73 | ~185 | ~407 |
+| **Profit per hour, per pot** | **~24** | **~24** | **~27** |
+| Best possible harvest (Golden, max size) | 672 | 1,568 | 3,360 |
+
+Once the water runs out, a plant has **30 minutes** to be watered before it dies. Watering early wastes nothing: it simply refills the tank.
+
+### Harvest roll (the gacha)
+
+Every harvest rolls three things: **quality**, **size** and **number of items**.
+
+`coins = coins per item × items × size × quality multiplier`
+
+| Quality | Chance | With "never dry" bonus | Multiplier |
+| --- | --- | --- | --- |
+| Common | 60% | 36% | ×1 |
+| Good | 25% | 36% | ×1.5 |
+| Great | 10% | 18% | ×2.5 |
+| Perfect | 4% | 8% | ×5 |
+| Golden | 1% | 2% | ×10 |
+| _Average multiplier_ | _×1.53_ | _×1.94_ | |
+
+- **"Never dry" bonus:** if the plant never ran out of water from seed to harvest, quality is rolled **twice and the better result is kept**. That is worth about **+27% coins** on average.
+- **Pity counter:** after 7 harvests in a row below Great, the **8th is guaranteed at least Great**. Any Great or better resets the counter.
+- **Size:** from ×0.7 to ×1.4, worked out as the average of two random rolls. Sizes near ×1.05 are common and the extremes are rare.
+
+### Fertiliser
+
+Costs **15**. While active, the plant grows **twice as fast**. It does not drain extra water.
+
+| | Chili | Banana | Cactus |
+| --- | --- | --- | --- |
+| One dose lasts | 32 min | 56 min | 1 h 30 min |
+| Growth time saved per dose | 32 min | 56 min | 1 h 30 min |
+| Doses to stay fertilised the whole grow | 2 | 3 | 4 |
+| Grow time, always fertilised | ~1 h 7 min | ~3 h 12 min | ~6 h 10 min |
+| **Profit per hour, always fertilised** | **~21** (worse) | **~31** | **~43** |
+
+### Pots, rewards and limits
+
+| | |
+| --- | --- |
+| Pots | Start with 1, max 5. The next pot costs 150 × pots owned: **150, 300, 450, 600** (1,500 in total). |
+| Seeds | You can only hold as many seeds as you have empty pots. |
+| Daily reward | **20 coins + 5 per day in a row**, up to 50 coins at a 7-day streak. Resets at midnight (UTC+8). Missing a day restarts the streak. |
+| Wallet | Holds up to **9,999 coins**. Coins earned past that are lost. |
+| Starting account | 100 coins, 1 fertiliser, 1 pot |
+
+### Leaderboards
+
+- **Biggest harvest:** ranked by **size only** (max ×1.4). Every plant has the same chance, and quality does not matter.
+- **Personal best (per plant):** your most valuable harvest of that plant, shown in the Archive.
+
+### Min-max tips
+
+- **Never let a plant run dry.** The double quality roll is the biggest free boost in the game (+27%).
+- **Fertilise Cactus and Banana, not Chili.** On Chili the fertiliser costs more than the time it saves; on Cactus it raises profit per hour by about 60%.
+- **Cactus is the best idle plant.** It has the highest profit per hour and only needs water every 2 hours, so it suits checking in a few times a day.
+- **Chili is the leaderboard plant.** Size is random for every plant, so the most harvests per hour means the most chances at a ×1.4. Chili gives the most rolls for the cheapest seed.
+- **Buy pots early.** At about 24 coins per hour per pot, the 2nd pot pays for itself in about 6 hours and the 5th in about a day.
+- **Keep the streak.** A 7-day streak is worth 50 coins a day, about two hours of one Chili pot.
+- **Spend before 9,999.** A Golden Cactus can be worth over 3,000 coins, so a nearly full wallet can waste most of a jackpot.
+
+---
+
 ## Feature checklist
 
 ### Must-haves
