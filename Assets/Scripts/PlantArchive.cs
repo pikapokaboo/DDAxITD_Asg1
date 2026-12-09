@@ -43,7 +43,7 @@ public static class PlantArchive
 
     /// <summary>
     /// How many plants this player has grown to full size at least once.
-    /// Uses the real records, not the admin "everything unlocked" shortcut, so progress is honest.
+    /// Admins count the same way, so the ending can be shown in a demo.
     /// </summary>
     public static int UnlockedCount
     {
@@ -95,8 +95,7 @@ public class ArchiveEntry
     public PlantSpecies Species => Plant.Species;
 
     /// <summary>
-    /// True when the page can be read. Admins can read every page (for demos), but they still
-    /// count as locked in PlantArchive.UnlockedCount until they really grow the plant.
+    /// True when the page can be read: the player has grown this plant to full size at least once.
     /// </summary>
     public bool IsUnlocked
     {
@@ -107,7 +106,7 @@ public class ArchiveEntry
         }
     }
 
-    /// <summary>True once the player has scanned this plant's seed packet (or is an admin).</summary>
+    /// <summary>True once the player has scanned this plant's seed packet.</summary>
     public bool IsSeedUnlocked
     {
         get
@@ -137,6 +136,9 @@ public class ArchiveEntry
     public string CareTips => Plant.CareTips;
     public string Origin => Plant.Origin;
     public string PlantType => Plant.PlantType;
+    public string PotSize => Plant.PotSize;
+    public string Temperature => Plant.Temperature;
+    public string PestPrevention => Plant.PestPrevention;
     public string Sunlight => Plant.Sunlight;
     public string Watering => Plant.Watering;
     public string RealGrowTime => Plant.RealGrowTime;
@@ -166,8 +168,27 @@ public class ArchiveEntry
     }
 
     /// <summary>
-    /// The short fact sheet as one block, for a single label:
-    /// origin, type, difficulty, sunlight, watering, grow time and useful part.
+    /// The care facts as one block, for a single label, in the same order as the Archive info pages:
+    /// pot size, growth time, watering, temperature, sunlight and pest prevention.
+    /// </summary>
+    public string CareSheetText
+    {
+        get
+        {
+            StringBuilder text = new StringBuilder();
+            AddFactLine(text, "Pot size", PotSize);
+            AddFactLine(text, "Growth time", RealGrowTime);
+            AddFactLine(text, "Watering", Watering);
+            AddFactLine(text, "Temperature", Temperature);
+            AddFactLine(text, "Sunlight", Sunlight);
+            AddFactLine(text, "Pest prevention", PestPrevention);
+            return text.ToString().TrimEnd();
+        }
+    }
+
+    /// <summary>
+    /// Extra background facts that are not on the info pages, for a single label:
+    /// origin, type, difficulty and what the plant is used for.
     /// </summary>
     public string FactSheetText
     {
@@ -177,9 +198,6 @@ public class ArchiveEntry
             AddFactLine(text, "Origin", Origin);
             AddFactLine(text, "Type", PlantType);
             AddFactLine(text, "Difficulty", $"{DifficultyText} ({DifficultyLevel}/3)");
-            AddFactLine(text, "Sunlight", Sunlight);
-            AddFactLine(text, "Watering", Watering);
-            AddFactLine(text, "Grow time", RealGrowTime);
             AddFactLine(text, "Used for", UsefulPart);
             return text.ToString().TrimEnd();
         }

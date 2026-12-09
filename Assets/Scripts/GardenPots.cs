@@ -28,6 +28,11 @@ public static class GardenPots
         ? GardenManager.Instance.PlantCount
         : GardenManager.CountSavedPlants();
 
+    /// <summary>Plants still alive (growing or ready to harvest), in the garden or, outside it, in the save.</summary>
+    public static int Living => GardenManager.Instance != null
+        ? GardenManager.Instance.LivingPlantCount
+        : GardenManager.CountSavedLivingPlants();
+
     /// <summary>
     /// Empty pots ready for a new seed: pots not yet placed plus empty pots standing in the garden, minus
     /// pots already saved for seeds the player owns. Players can only hold as many seeds as they have

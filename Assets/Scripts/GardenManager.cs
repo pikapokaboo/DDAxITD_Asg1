@@ -48,11 +48,6 @@ public class GardenManager : MonoBehaviour
              "minimised or closed, and whenever a plant is added, cared for or removed.")]
     [SerializeField, Min(1f)] private float autoSaveSeconds = 10f;
 
-    [Header("Speed Up (admins only)")]
-    [Tooltip("How many times faster the garden runs while an admin has Speed Up on. With 60, one real " +
-             "second counts as one minute, so a neglected plant visibly wilts and dies in under a minute.")]
-    [SerializeField, Min(1f)] private float speedUpMultiplier = 60f;
-
     /// <summary>The garden in the current scene, or null if none was added.</summary>
     public static GardenManager Instance { get; private set; }
 
@@ -69,10 +64,6 @@ public class GardenManager : MonoBehaviour
 
     /// <summary>The Base_Pot prefab, used to turn a cleared dead plant back into an empty pot.</summary>
     public GameObject BasePotPrefab => basePotPrefab;
-
-    /// <summary>True while the garden runs faster for a demo. Only admins can turn it on.</summary>
-    public bool IsSpeedUpOn { get; private set; }
-    public float SpeedUpMultiplier => speedUpMultiplier;
     public Vector3 TimerLocalPosition { get; private set; } = Vector3.up;
     public Quaternion TimerLocalRotation { get; private set; } = Quaternion.identity;
 
@@ -142,8 +133,6 @@ public class GardenManager : MonoBehaviour
         if (isRestoring || Time.realtimeSinceStartup < clockHeldUntil)
             return;
 
-        if (IsSpeedUpOn)
-            AddSpeedUpTime();
         AdvanceClockToNow();
 
         if (Time.realtimeSinceStartup >= nextAutoSaveTime)
@@ -204,6 +193,12 @@ public class GardenManager : MonoBehaviour
 
     /// <summary>How many pots have a plant in them (alive or dead), so GardenPots can count pots in use.</summary>
     public int PlantCount => plants.Count;
+
+    /// <summary>How many plants are still alive (growing or ready to harvest). Dead plants waiting to be cleared do not count.</summary>
+    public int LivingPlantCount => CountLiving(plants);
+
+    /// <summary>True until the saved plants have been placed back in the world, so counts are not final yet.</summary>
+    public bool IsRestoring => isRestoring;
 
     /// <summary>Returns the growth, care and death settings for a species.</summary>
     public PlantCareRules GetRules(PlantSpecies species)
@@ -359,13 +354,36 @@ public class GardenManager : MonoBehaviour
     /// </summary>
     public static int CountSavedPlants()
     {
+        GardenSaveData newestSave = ReadNewestSave();
+        return newestSave != null ? newestSave.plants.Count : 0;
+    }
+
+    /// <summary>Like CountSavedPlants, but only counts plants that are still alive.</summary>
+    public static int CountSavedLivingPlants()
+    {
+        GardenSaveData newestSave = ReadNewestSave();
+        return newestSave != null ? CountLiving(newestSave.plants) : 0;
+    }
+
+    // The garden is saved on the phone and in the cloud; the newer of the two is the real one.
+    private static GardenSaveData ReadNewestSave()
+    {
         GardenSaveData localSave = ReadSaveFile(Path.Combine(Application.persistentDataPath, SaveFileNameForPlayer()));
         GardenSaveData cloudSave = PlayerProfile.Existing != null ? ParseSave(PlayerProfile.Existing.CloudGardenJson) : null;
-        GardenSaveData newestSave = localSave;
         if (cloudSave != null && (localSave == null || cloudSave.SavedAtUtc > localSave.SavedAtUtc))
-            newestSave = cloudSave;
+            return cloudSave;
+        return localSave;
+    }
 
-        return newestSave != null ? newestSave.plants.Count : 0;
+    private static int CountLiving(List<PlantState> plantList)
+    {
+        int count = 0;
+        foreach (PlantState plant in plantList)
+        {
+            if (plant != null && !plant.isDead)
+                count++;
+        }
+        return count;
     }
 
     /// <summary>Turns saved text back into garden data. Returns null if it is empty or damaged.</summary>
@@ -597,29 +615,69 @@ public class GardenManager : MonoBehaviour
     }
 
     /// <summary>Moves the clock back so the next update acts as if the player was away. Play Mode only.</summary>
-    /// <summary>Turns Speed Up on or off. Does nothing for normal players. Returns whether it is now on.</summary>
-    public bool ToggleSpeedUp()
+    /// <summary>
+    /// Admin Speed Up: jumps the garden straight to the next thing that happens to any plant (it needs water,
+    /// grows a stage, becomes fully grown, or dies). Tap again to jump to the next one, so a demo can show a
+    /// plant needing water and then dying without waiting. Does nothing for normal players.
+    /// Returns a short description of what happened, or null if nothing was skipped.
+    /// </summary>
+    public string SkipToNextCheckpoint()
     {
-        if (!PlayerProfile.Instance.IsAdmin)
+        if (!PlayerProfile.Instance.IsAdmin || isRestoring)
+            return null;
+
+        // Find the plant whose next checkpoint comes soonest.
+        PlantState soonestPlant = null;
+        PlantCheckpoint soonestCheckpoint = PlantCheckpoint.Dies;
+        float soonestSeconds = float.PositiveInfinity;
+        foreach (PlantState plant in plants)
         {
-            IsSpeedUpOn = false;
-            return false;
+            if (plant.isPaused)
+                continue;
+
+            float seconds = plant.SecondsUntilNextCheckpoint(GetRules(plant.species), out PlantCheckpoint checkpoint);
+            if (seconds >= 0f && seconds < soonestSeconds)
+            {
+                soonestSeconds = seconds;
+                soonestPlant = plant;
+                soonestCheckpoint = checkpoint;
+            }
         }
 
-        IsSpeedUpOn = !IsSpeedUpOn;
-        Debug.Log(IsSpeedUpOn ? $"Speed Up on: the garden runs {speedUpMultiplier}x faster." : "Speed Up off.", this);
-        return IsSpeedUpOn;
+        if (soonestPlant == null)
+            return "Nothing to skip: plant a seed first.";
+
+        // Move the clock back by the gap (plus a hair, so rounding cannot stop just short of it), then update.
+        // The clock is never moved ahead of real time, so saves never look like they come from the future
+        // (which the database rules would reject).
+        clockUtc = clockUtc.AddSeconds(-(soonestSeconds + 0.05f));
+        AdvanceClockToNow();
+        SaveGarden();
+
+        string message = $"Skipped {FormatDuration(soonestSeconds)}: {DescribeCheckpoint(soonestPlant.species, soonestCheckpoint)}";
+        Debug.Log("Speed Up. " + message, this);
+        return message;
     }
 
-    /// <summary>
-    /// Moves the clock back by the extra time this frame, so the next tick covers more time than really passed.
-    /// The clock is never moved ahead of real time, so saves never look like they come from the future
-    /// (which the database rules would reject).
-    /// </summary>
-    private void AddSpeedUpTime()
+    private static string DescribeCheckpoint(PlantSpecies species, PlantCheckpoint checkpoint)
     {
-        float extraSeconds = Time.unscaledDeltaTime * (speedUpMultiplier - 1f);
-        clockUtc = clockUtc.AddSeconds(-extraSeconds);
+        PlantSpeciesData plant = PlantLibrary.Get(species);
+        string plantName = plant != null ? plant.DisplayName : species.ToString();
+
+        switch (checkpoint)
+        {
+            case PlantCheckpoint.NeedsWater: return $"your {plantName} needs water!";
+            case PlantCheckpoint.GrowsStage: return $"your {plantName} grew!";
+            case PlantCheckpoint.FullyGrown: return $"your {plantName} is ready to harvest!";
+            default: return $"your {plantName} died.";
+        }
+    }
+
+    // Turns seconds into short text such as "45 min" or "2 h 10 min".
+    private static string FormatDuration(float seconds)
+    {
+        int minutes = Mathf.Max(1, Mathf.RoundToInt(seconds / 60f));
+        return minutes < 60 ? $"{minutes} min" : $"{minutes / 60} h {minutes % 60} min";
     }
 
     public void PretendTimePassed(float minutes)

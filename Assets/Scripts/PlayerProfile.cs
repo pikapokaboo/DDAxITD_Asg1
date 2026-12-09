@@ -106,12 +106,16 @@ public class PlayerProfile : MonoBehaviour
 
     /// <summary>
     /// True for the team's own accounts (listed under "admins" in the database), for showcasing and testing.
-    /// Admins have unlimited coins, seeds and fertiliser, every pot, everything unlocked, and the Speed Up button.
+    /// Admins have unlimited coins, seeds and fertiliser, every pot, and the Speed Up button. Plants and Archive
+    /// pages still unlock the normal way (scan, then grow), so the whole game can be shown in a demo.
     /// </summary>
     public bool IsAdmin { get; private set; }
 
-    // Seeds, fertiliser and pots never run out for admins, or when testing signed out.
-    private bool HasUnlimitedItems => IsAdmin || UsesFreeTestItems;
+    /// <summary>
+    /// True when seeds, fertiliser and pots never run out: for admins, or when testing signed out
+    /// (pressing Play on the game scene without logging in). Coins are only unlimited for admins.
+    /// </summary>
+    public bool HasUnlimitedItems => IsAdmin || UsesFreeTestItems;
 
     // ---------- Signing in and out ----------
 
@@ -222,7 +226,7 @@ public class PlayerProfile : MonoBehaviour
     {
         IsAdmin = isAdmin;
         if (isAdmin)
-            Debug.Log("Signed in as an admin: unlimited items, everything unlocked and the Speed Up button.", this);
+            Debug.Log("Signed in as an admin: unlimited items and the Speed Up button. Plants still unlock by scanning and growing.", this);
 
         bool isNewAccount = !profileSnapshot.Exists;
         PlayerProfileData loadedData = isNewAccount
@@ -413,7 +417,11 @@ public class PlayerProfile : MonoBehaviour
 
     // ---------- Seeds ----------
 
-    public bool IsSeedUnlocked(PlantSpecies species) => IsAdmin || data.unlockedSeeds.Get(species);
+    /// <summary>
+    /// True once the player has scanned this plant's seed packet. Admins unlock plants the same way, so a demo
+    /// can show the scan; after that their seeds are free and unlimited.
+    /// </summary>
+    public bool IsSeedUnlocked(PlantSpecies species) => data.unlockedSeeds.Get(species);
 
     /// <summary>
     /// Seeds of one plant waiting to be planted. Each owned seed appears in front of the camera when the
@@ -465,6 +473,19 @@ public class PlayerProfile : MonoBehaviour
 
     /// <summary>True if the shop owes the player one free seed of this plant (see ScanSeedPacket).</summary>
     public bool HasFreeSeedInShop(PlantSpecies species) => data.freeSeeds.Get(species);
+
+    /// <summary>
+    /// Makes the shop hand out one free seed of this plant, for example to rescue a player who has run out
+    /// of coins and plants (see SoftLockRescue). The shop shows it as "FREE".
+    /// </summary>
+    public void GiveFreeSeedInShop(PlantSpecies species)
+    {
+        if (data.freeSeeds.Get(species))
+            return;
+
+        data.freeSeeds.Set(species, true);
+        MarkChanged();
+    }
 
     /// <summary>Uses up the free shop seed of this plant, when the shop hands it over.</summary>
     public void UseFreeSeedInShop(PlantSpecies species)
@@ -522,12 +543,16 @@ public class PlayerProfile : MonoBehaviour
     public bool TryUseFertiliser()
     {
         if (HasUnlimitedItems)
+        {
+            Debug.Log("Used fertiliser for free (admin, or testing without signing in).", this);
             return true;
+        }
         if (data.fertiliser <= 0)
             return false;
 
         data.fertiliser--;
         MarkChanged();
+        Debug.Log($"Used 1 fertiliser. {data.fertiliser} left.", this);
         return true;
     }
 
@@ -665,8 +690,9 @@ public class PlayerProfile : MonoBehaviour
 
     /// <summary>
     /// The archive page for a plant opens after the player has grown that plant to full size once.
+    /// This applies to admins too, so a demo can show pages opening and the Archive being completed.
     /// </summary>
-    public bool IsArchiveUnlocked(PlantSpecies species) => IsAdmin || data.fullyGrown.Get(species) > 0;
+    public bool IsArchiveUnlocked(PlantSpecies species) => data.fullyGrown.Get(species) > 0;
 
     /// <summary>
     /// Older saves could hold harvests that were waiting to be sold in the shop. Harvests now sell

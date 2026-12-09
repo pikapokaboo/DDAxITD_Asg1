@@ -17,10 +17,10 @@ public class RewardPopups : MonoBehaviour
     [SerializeField] private Color goodColor = new Color(0.30f, 0.62f, 0.30f);
     [SerializeField] private Color greatColor = new Color(0.25f, 0.50f, 0.85f);
     [SerializeField] private Color perfectColor = new Color(0.62f, 0.30f, 0.80f);
-    [SerializeField] private Color goldenColor = new Color(0.90f, 0.65f, 0.05f);
+    [SerializeField] private Color goldenColor = new Color(0.80f, 0.53f, 0.00f);
 
     [Tooltip("Colour of the coins line and bonus lines.")]
-    [SerializeField] private Color highlightColor = new Color(0.78f, 0.32f, 0.55f);
+    [SerializeField] private Color highlightColor = new Color(0.31f, 0.42f, 0.18f);
 
     [Header("Game complete")]
     [Tooltip("The scene the \"Archive complete\" pop-up sends the player back to. Must be in Build Settings.")]

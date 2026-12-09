@@ -36,6 +36,12 @@ public class PlantSpeciesData : ScriptableObject
     [SerializeField] private string plantType;
     [Tooltip("How hard the real plant is to grow at home.")]
     [SerializeField] private CareDifficulty careDifficulty = CareDifficulty.Easy;
+    [Tooltip("What size of pot the real plant needs. Matches the plant's Archive info page.")]
+    [SerializeField] private string potSize;
+    [Tooltip("The best temperature for the real plant. Matches the plant's Archive info page.")]
+    [SerializeField] private string temperature;
+    [Tooltip("How to keep pests away from the real plant. Matches the plant's Archive info page.")]
+    [SerializeField, TextArea(2, 4)] private string pestPrevention;
     [Tooltip("How much light the real plant needs.")]
     [SerializeField] private string sunlight;
     [Tooltip("How often to water the real plant.")]
@@ -93,6 +99,9 @@ public class PlantSpeciesData : ScriptableObject
     public string Origin => origin;
     public string PlantType => plantType;
     public CareDifficulty CareDifficulty => careDifficulty;
+    public string PotSize => potSize;
+    public string Temperature => temperature;
+    public string PestPrevention => pestPrevention;
     public string Sunlight => sunlight;
     public string Watering => watering;
     public string RealGrowTime => realGrowTime;

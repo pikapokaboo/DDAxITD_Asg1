@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Cactus
   icon: {fileID: 0}
   description: "Cacti are desert plants that store water in their thick, fleshy stems. Their spines are changed leaves: they lose far less water than flat leaves, shade the stem and keep animals away. Many cacti only open their breathing pores at night, when it is cooler, to save water."
-  careTips: "Place cacti in the brightest spot you have. Water only when the soil has dried out completely, and water less in cooler, darker months. Use gritty, fast-draining soil and a pot with a drainage hole, because too much water rots the roots."
+  careTips: "Grow cacti in a 10-20 cm wide pot with drainage holes. Give them around 4-6 hours of indirect sunlight a day and a temperature of about 20-30°C. Water only when the soil has completely dried out: overwatering causes root rot. Check for mealybugs, spider mites and scale insects, and remove them promptly."
   funFacts:
   - "Some cacti can live for over 100 years."
   - "A saguaro cactus usually grows its first arm only after 50 to 75 years."
@@ -26,9 +26,12 @@ MonoBehaviour:
   origin: North and South America
   plantType: Succulent
   careDifficulty: 0
-  sunlight: "Bright light: the sunniest windowsill you have"
-  watering: Only when the soil is completely dry, about every 2 to 4 weeks
-  realGrowTime: Slow; many take 3 to 5 years before they first flower
+  potSize: "10-20 cm wide, use a pot with drainage holes."
+  temperature: "Ideally 20-30°C."
+  pestPrevention: "Check for mealybugs, spider mites and scale insects. Remove pests promptly and avoid overwatering to prevent root rot."
+  sunlight: "Around 4-6 hours of indirect sunlight daily."
+  watering: "Water only when the soil has completely dried out."
+  realGrowTime: "Months to years."
   usefulPart: Prickly pear cactus fruit and pads are eaten in many countries
   stage1Prefab: {fileID: 78604513210114458, guid: 1155a5402106f9641916130bcc9a192b, type: 3}
   stage2Prefab: {fileID: 5387458183816178713, guid: 5e868486cbf244f43892bf9615f16488, type: 3}

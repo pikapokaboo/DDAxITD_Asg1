@@ -40,6 +40,15 @@ public struct PlantForecast
     public float secondsUntilFullyGrown;
 }
 
+/// <summary>The visible moments in a plant's life that the admin Speed Up button jumps between.</summary>
+public enum PlantCheckpoint
+{
+    NeedsWater,
+    GrowsStage,
+    FullyGrown,
+    Dies
+}
+
 /// <summary>
 /// Everything that needs remembering about one planted pot: its species, stage, hidden water
 /// reserve, fertiliser boost, and how long it has gone without water.
@@ -173,6 +182,46 @@ public class PlantState
         }
 
         return forecast;
+    }
+
+    /// <summary>
+    /// Real-time seconds until the next moment worth showing, assuming nobody looks after the plant:
+    /// it runs out of water, grows a stage, becomes fully grown, or dies. Fertiliser running out is skipped,
+    /// because nothing visible happens then. Used by the admin Speed Up button. Returns -1 if nothing is left
+    /// to happen (the plant is dead or already fully grown).
+    /// </summary>
+    public float SecondsUntilNextCheckpoint(PlantCareRules rules, out PlantCheckpoint checkpoint)
+    {
+        checkpoint = PlantCheckpoint.Dies;
+        if (!IsGrowing)
+            return -1f;
+
+        // Simulate a copy so the real plant is not changed.
+        PlantState future = (PlantState)MemberwiseClone();
+        float secondsFromNow = 0f;
+        int safetyLimit = 100;
+
+        while (future.IsGrowing && safetyLimit-- > 0)
+        {
+            bool neededWaterBefore = future.NeedsCare;
+            int stageBefore = future.stage;
+            secondsFromNow += future.AdvanceToNextChange(float.PositiveInfinity, rules);
+
+            if (future.isDead)
+                checkpoint = PlantCheckpoint.Dies;
+            else if (future.IsFullyGrown)
+                checkpoint = PlantCheckpoint.FullyGrown;
+            else if (future.stage != stageBefore)
+                checkpoint = PlantCheckpoint.GrowsStage;
+            else if (!neededWaterBefore && future.NeedsCare)
+                checkpoint = PlantCheckpoint.NeedsWater;
+            else
+                continue;
+
+            return secondsFromNow;
+        }
+
+        return -1f;
     }
 
     /// <summary>

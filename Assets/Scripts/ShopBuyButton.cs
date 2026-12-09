@@ -158,7 +158,7 @@ public class ShopBuyButton : MonoBehaviour
         switch (result)
         {
             case ShopResult.NoFreePot:
-                return "No empty pot for this seed!\nEvery seed needs its own pot. Plant the seeds you have, buy a pot, or harvest a plant first.";
+                return "No empty pot for this seed!\nEvery seed needs its own pot. Plant the seeds you have, tap a dead plant to clear its pot, buy a pot, or harvest a plant first.";
             case ShopResult.NotEnoughCoins:
                 return "Not enough coins!\nHarvest your plants to earn more.";
             case ShopResult.SeedNotUnlocked:

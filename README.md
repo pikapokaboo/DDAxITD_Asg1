@@ -189,7 +189,7 @@ Costs **15**. While active, the plant grows **twice as fast**. It does not drain
 | User-friendly errors | Shop pop-ups explain why something cannot be bought (not enough coins, no free pot, locked, full) |
 | Database / auth fallback | The garden is also saved on the phone; the newer of the phone and cloud copy is used |
 | Web + Unity + Firebase | The website reads the same database as the game, for example the biggest-harvest leaderboard. _Team: list what your website shows._ |
-| Admin accounts | Team accounts listed under `admins/` get unlimited items and a **Speed Up** button (x60) for demos |
+| Admin accounts | Team accounts listed under `admins/` get unlimited items and a **Speed Up** button that jumps a plant to its next event (needs water, grows, ready, dies) for demos |
 
 ---
 
@@ -211,7 +211,7 @@ Rules, admin setup, sample data and the leaderboard query are explained in [Fire
 2. Open **Assets/Scenes/Login.unity** and press Play. The Editor uses XR Simulation, so seed packets can be scanned in the simulated room.
 3. To build: switch to Android or iOS, keep the scene order in Build Settings (Login, Signup, MainMenu, GameScene, Shop, Archive) and build.
 
-**Demo tip:** sign in with an admin account and turn on **Speed Up** in the garden. One real second then counts as one in-game minute, so a full grow takes about 2 minutes (Chili), 6 minutes (Banana) and 12 minutes (Cactus). With three pots all plants can grow at once to show the Archive being completed.
+**Demo tip:** sign in with an admin account. Admins have unlimited coins and items, but still unlock plants by scanning packets and Archive pages by growing, so the whole game can be shown. Each tap of **Speed Up** in the garden jumps to the next thing that happens to a plant: it needs water, grows a stage, is ready to harvest, or dies. For example, tap once and the plant needs water; tap again without watering and it dies. Water it between taps to grow it all the way, then harvest every plant once to show the Archive being completed.
 
 ---
 

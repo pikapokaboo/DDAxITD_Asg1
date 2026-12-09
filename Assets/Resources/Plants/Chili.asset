@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Chili
   icon: {fileID: 0}
   description: "Chili plants make their fruit hot with a chemical called capsaicin, which mammals feel as burning. The heat is measured in Scoville Heat Units. The fruits usually start green and change to red, orange or yellow as they ripen."
-  careTips: "Grow chilies in full sun, with at least six hours of direct light a day. Water when the top of the soil feels dry, and avoid letting the pot sit in water. Pick fruits regularly to encourage the plant to make more."
+  careTips: "Grow chilies in a 20-30 cm pot in full sun, with 6-8 hours of direct sunlight a day and a temperature of about 20-30°C. Water every 1-2 days, or whenever the soil feels dry. Check the leaves for aphids, whiteflies and spider mites, and remove pests and damaged leaves."
   funFacts:
   - "Birds cannot feel the heat of capsaicin, so they eat chilies and spread the seeds."
   - "Most of the heat is in the pale inner ribs that hold the seeds, not the seeds themselves."
@@ -26,9 +26,12 @@ MonoBehaviour:
   origin: Mexico and Central America
   plantType: Bushy fruiting plant
   careDifficulty: 0
-  sunlight: "Full sun: 6 to 8 hours of direct light a day"
-  watering: When the top 2 to 3 cm of soil feels dry
-  realGrowTime: About 3 to 4 months from seed to first chilies
+  potSize: "20-30 cm."
+  temperature: "Ideally 20-30°C."
+  pestPrevention: "Check leaves for aphids, whiteflies and spider mites. Remove pests and damaged leaves."
+  sunlight: "6-8 hours of direct sunlight daily."
+  watering: "Every 1-2 days, or when the soil feels dry."
+  realGrowTime: "3-5 months."
   usefulPart: The fruit (pods), eaten fresh, dried or ground into powder
   stage1Prefab: {fileID: 7763376801352818687, guid: 0afa90e8e5f3b6a41a86de1cdb375d51, type: 3}
   stage2Prefab: {fileID: 7519787643586528923, guid: b0fc21fca0c19d74481c8e0ce0292648, type: 3}

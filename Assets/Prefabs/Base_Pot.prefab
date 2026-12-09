@@ -130,6 +130,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2602fd8a92900f44e8caf50c837be916, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GrabObject
+  snapToFloorWhenDropped: 1
   isPickedUp: 0
 --- !u!64 &3154704899155577620
 MeshCollider:

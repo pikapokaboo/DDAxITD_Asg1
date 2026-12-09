@@ -6,6 +6,11 @@ using UnityEngine;
 /// </summary>
 public class GrabObject : MonoBehaviour
 {
+    [Header("Dropping")]
+    [Tooltip("When on, the object drops onto the detected floor when it is let go, so it never floats in the air. " +
+             "Used for pots. Leave off for items like seeds and watering cans that are carried to a pot.")]
+    [SerializeField] private bool snapToFloorWhenDropped;
+
     // Cached camera used to turn the pointer's screen position into a world ray.
     private Camera arCamera;
 
@@ -29,7 +34,8 @@ public class GrabObject : MonoBehaviour
         if (arCamera == null || !PointerInput.TryGetPointer(out Vector2 screenPosition, out bool pressed, out bool justPressed))
         {
             // No finger or mouse is down (phones usually have no mouse), so any drag has ended.
-            isDragging = false;
+            if (isDragging)
+                Drop();
             return;
         }
 
@@ -40,7 +46,16 @@ public class GrabObject : MonoBehaviour
             Drag(screenPosition);
 
         if (isDragging && !pressed)
-            isDragging = false;
+            Drop();
+    }
+
+    /// <summary>Ends the drag and, if this object should stand on the floor, sets it down there.</summary>
+    private void Drop()
+    {
+        isDragging = false;
+
+        if (snapToFloorWhenDropped && ARFloorFinder.TryGetFloorHeight(out float floorHeight))
+            ARFloorFinder.RestOnFloor(gameObject, floorHeight);
     }
 
     public bool isPickedUp = false;

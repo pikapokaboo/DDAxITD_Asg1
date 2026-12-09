@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Banana
   icon: {fileID: 0}
   description: "Banana plants look like trees, but they are giant herbs. The trunk is a pseudostem made of tightly rolled leaf stalks. Each stem flowers and fruits only once, then new shoots called suckers grow up from the base to replace it."
-  careTips: "Give bananas full sun and shelter from strong wind. Keep the soil moist but not waterlogged, and water deeply in hot weather. Feed regularly with compost or fertiliser, because bananas are hungry, fast-growing plants."
+  careTips: "Start bananas in a 60-90 cm pot, then move them into the ground as they grow. Give them 6-8 hours of direct sunlight a day and warmth of about 26-30°C. Keep the soil consistently moist but not waterlogged. Check leaves and stems for banana weevils, aphids and spider mites, remove damaged leaves and keep the growing area clean."
   funFacts:
   - "Botanically, a banana is a berry."
   - "Bananas grow in bunches called hands, and a whole stalk can hold over 100 bananas."
@@ -26,9 +26,12 @@ MonoBehaviour:
   origin: Southeast Asia and Papua New Guinea
   plantType: Giant herb
   careDifficulty: 1
-  sunlight: "Full sun: at least 6 hours of direct light a day"
-  watering: Keep the soil moist; water deeply 2 to 3 times a week in hot weather
-  realGrowTime: About 9 to 12 months before the first bunch
+  potSize: "60-90 cm, later to be transferred to the ground."
+  temperature: "Ideally 26-30°C."
+  pestPrevention: "Check leaves and stems for banana weevils, aphids and spider mites. Remove damaged leaves and keep the growing area clean."
+  sunlight: "6-8 hours of direct sunlight daily."
+  watering: "Keep the soil consistently moist but not waterlogged."
+  realGrowTime: "9-18 months."
   usefulPart: The fruit, plus the large leaves used as plates and food wrappers
   stage1Prefab: {fileID: 8087443924138113188, guid: aa0d3fbc4c541194fb4d0ea666e3c93d, type: 3}
   stage2Prefab: {fileID: 8533060289605056483, guid: 840dea794f469a345a5005a200713789, type: 3}

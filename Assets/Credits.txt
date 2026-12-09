@@ -6,3 +6,9 @@ Fertilizer - https://pixabay.com/sound-effects/people-squishy-oobleck-goo-105001
 Ding - https://www.myinstants.com/en/instant/ding-click-26253/
 Pop - https://www.myinstants.com/en/instant/pop-pop-pop-pop-pop-pop-pop-pop-pop-pop-38974/
 blip - https://pixabay.com/sound-effects/film-special-effects-confirm-tap-394001/
+Images:
+Chili - https://www.behance.net/gallery/56565403/Shop-kitchen-dining-bar-supplies-online
+Banana - https://www.thegardener.co.za/grow-to-eat/fruit/bananas/
+Cactus - https://www.veranda.com/outdoor-garden/g60276773/flowering-cactus-guide/
+Assets:
+Plants and pots - https://assetstore.unity.com/packages/3d/vegetation/plants/free-low-poly-plants-pots-demo-with-growth-system-cosmic-retro-406664

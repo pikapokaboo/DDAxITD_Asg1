@@ -52,18 +52,25 @@ public class PlayerStatLabel : MonoBehaviour
 
     private void Refresh()
     {
-        label.text = IsUnlimitedForAdmin() ? UnlimitedSymbol : GetCurrentValue().ToString();
+        label.text = IsUnlimited() ? UnlimitedSymbol : GetCurrentValue().ToString();
     }
 
-    // Admins never run out of coins, fertiliser or seeds, so show "infinity" instead of a number.
+    // Shown instead of a number when the value never runs out.
     private const string UnlimitedSymbol = "∞";
 
-    private bool IsUnlimitedForAdmin()
+    /// <summary>
+    /// Admins never run out of coins, fertiliser or seeds. When testing signed out (pressing Play on the game
+    /// scene without logging in), fertiliser and seeds are free too, so their count would never go down:
+    /// showing "infinity" makes that clear instead of looking like a bug.
+    /// </summary>
+    private bool IsUnlimited()
     {
-        bool isUnlimitedStat = statToShow == PlayerStat.Coins
-            || statToShow == PlayerStat.Fertiliser
-            || statToShow == PlayerStat.Seeds;
-        return isUnlimitedStat && PlayerProfile.Instance.IsAdmin;
+        PlayerProfile profile = PlayerProfile.Instance;
+        if (statToShow == PlayerStat.Coins)
+            return profile.IsAdmin;
+
+        bool isItemStat = statToShow == PlayerStat.Fertiliser || statToShow == PlayerStat.Seeds;
+        return isItemStat && profile.HasUnlimitedItems;
     }
 
     private int GetCurrentValue()
