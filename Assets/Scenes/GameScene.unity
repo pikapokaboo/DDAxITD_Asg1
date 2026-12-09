@@ -2397,7 +2397,7 @@ GameObject:
   - component: {fileID: 591679505}
   - component: {fileID: 591679504}
   m_Layer: 5
-  m_Name: Menu
+  m_Name: Back
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2487,7 +2487,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 5bbb1524df251814c900a0755aca9768, type: 3}
+  m_Sprite: {fileID: 21300000, guid: f5091c7f9594f334a8efc4f7d8b64521, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -9619,7 +9619,7 @@ GameObject:
   - component: {fileID: 2071939155}
   - component: {fileID: 2071939154}
   m_Layer: 5
-  m_Name: Canvas
+  m_Name: Gamepage
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
