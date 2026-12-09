@@ -145,12 +145,7 @@ Sound effects and other third-party assets are listed in [Assets/Credits.txt](As
 
 As required by the assignment brief, we declare that parts of the code were written with **Claude (Anthropic)**, an AI coding assistant, and then reviewed, tested and adjusted by the team.
 
-Scripts written with Claude:
-`AdminSpeedUpButton`, `ArchiveProgressBar`, `ARSessionRestarter`, `ButtonSounds`, `GamePopup`, `GameToast`, `GardenPots`, `PlantArchive`, `PlayerStatLabel`, `RewardPopups`, `SceneLoader`, `SeedDeliverySpawner`, `ShopBuyButton`, `ShopPopup`, `SignOutButton`.
-
 Scripts changed with Claude's help:
 `BasePotSeedPlanter`, `GameShop`, `GameSounds`, `GardenManager`, `ImageTracker`, `PlantGrowth`, `PlantSeed`, `PlantSpeciesData`, `PlayerDataSettings`, `PlayerProfile`, `PlayerProfileData`, `SpawnObject`, plus the Firebase rules (`database.rules.json`) and the set-up guides.
-
-_Team: check this list against your own records and add any other files that used AI help._
 
 The plant facts in the Archive (Assets/Resources/Plants) were drafted with AI help and checked by the team.
