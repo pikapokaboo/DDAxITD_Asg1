@@ -12,6 +12,7 @@ Planterra promotes a real seed store. Players scan the image on a real seed pack
 | **Unity** | Unity 6 (6000.3.13f1), AR Foundation 6.5, XR Interaction Toolkit 3.5 |
 | **Backend** | Firebase Authentication + Realtime Database |
 | **Website** | _link to the deployed website_ |
+| **Demo video** | _link to the video showing the Realtime Database updating_ |
 
 ---
 
@@ -144,7 +145,7 @@ Costs **15**. While active, the plant grows **twice as fast**. It does not drain
 ### Leaderboards
 
 - **Biggest harvest:** ranked by **size only** (max ×1.4). Every plant has the same chance, and quality does not matter.
-- **Personal best (per plant):** your most valuable harvest of that plant, shown in the Archive.
+- **Personal best (per plant):** your most valuable harvest of that plant, saved in Firebase (`users/{uid}/personalBests`) for the website.
 
 ### Min-max tips
 
@@ -168,7 +169,7 @@ Costs **15**. While active, the plant grows **twice as fast**. It does not drain
 | Clear start | Login → Main Menu |
 | Clear end | "Archive complete!" pop-up with a **Main Menu** button (`RewardPopups.cs`); the main menu then shows "Archive complete!" |
 | Image tracking | Seed packet images unlock plants (`ImageTracker.cs`) |
-| Image-tracked objects interactable through UI | Scanning shows a plant card (pop-up) and spawns a seed that is dragged into a pot |
+| Image-tracked objects interactable through UI | Scanning shows a plant card (pop-up with real growing facts and a **Let's grow!** button) and spawns a seed on the packet that is dragged into a pot |
 | Objective, progress indicator, feedback | Archive goal, **Archive x/3** progress bar (`ArchiveProgressBar.cs`), pop-ups, toasts, sounds |
 | Non-primitive, textured models | Pots, plants (3 stages + dead versions each), watering can, fertiliser, seed packet |
 | Firebase Realtime Database | `users/`, `gardens/`, `admins/` (see below) |
@@ -186,10 +187,14 @@ Costs **15**. While active, the plant grows **twice as fast**. It does not drain
 | Mobile screen handling | All screens scale from a 384×856 design to any phone size; portrait only |
 | Database rules and indexes | `FirebaseSetup/database.rules.json`: players can only write their own data, every field is validated, values that should only grow cannot go down, indexes for leaderboards |
 | Handling auth issues | Every Firebase Auth error is turned into a plain message (`FirebaseLoginUI.cs`) |
-| User-friendly errors | Shop pop-ups explain why something cannot be bought (not enough coins, no free pot, locked, full) |
+| User-friendly errors | Shop pop-ups explain why something cannot be bought (not enough coins, no free pot, locked, full); a **Wallet full!** toast past 9,999 coins; locked Archive cards say how to unlock them; failed saves retry every 30 seconds |
 | Database / auth fallback | The garden is also saved on the phone; the newer of the phone and cloud copy is used |
 | Web + Unity + Firebase | The website reads the same database as the game, for example the biggest-harvest leaderboard. _Team: list what your website shows._ |
-| Admin accounts | Team accounts listed under `admins/` get unlimited items and a **Speed Up** button that jumps a plant to its next event (needs water, grows, ready, dies) for demos |
+| Archive screen | Locked cards show a hint; unlocked cards open a full page on growing the real plant (`ArchiveCard.cs`, `ArchiveInfoPage.cs`, `PlantArchive.cs`) |
+| Soft-lock rescue | A player with no coins, no seeds and no living plants gets a free seed in the shop and an **"A helping hand"** pop-up (`SoftLockRescue.cs`) |
+| Pots stay on the floor | A moved pot always drops back onto the detected floor (`GrabObject.cs`) |
+| Plants grow offline | Growth is worked out from the saved time when the app reopens, with reminder notifications (`GardenManager.cs`, `PlantNotifications.cs`) |
+| Admin accounts | Team accounts listed under `admins/` get unlimited items (plants and Archive pages still unlock normally, so the ending can be shown) and a **Speed Up** button that jumps a plant to its next event (needs water, grows, ready, dies) for demos |
 
 ---
 
@@ -219,13 +224,22 @@ Rules, admin setup, sample data and the leaderboard query are explained in [Fire
 
 ### Assets
 
-Sound effects and other third-party assets are listed in [Assets/Credits.txt](Assets/Credits.txt). The AR set-up starts from Unity's AR Mobile template (XR Interaction Toolkit AR Starter Assets).
+Full links are in [Assets/Credits.txt](Assets/Credits.txt).
+
+- **Sound effects:** myinstants.com and pixabay.com (level up, cha-ching, watering, fertiliser, ding, pop, blip)
+- **Seed packet photos:** Chili (behance.net), Banana (thegardener.co.za), Cactus (veranda.com)
+- **3D plants and pots:** *Free Low Poly Plants & Pots* (Unity Asset Store)
+- **AR set-up:** Unity's AR Mobile template (XR Interaction Toolkit AR Starter Assets)
 
 ### Use of generative AI
 
-As required by the assignment brief, we declare that parts of the code were written with **Claude (Anthropic)**, an AI coding assistant, and then reviewed, tested and adjusted by the team.
+The game concept, gameplay design, economy goals, wireframes, UI design and art choices are the team's own. We used **Claude (Anthropic)** as a coding assistant to help write the scripts, and the team reviewed, tested and adjusted what it produced.
 
-Scripts changed with Claude's help:
-`BasePotSeedPlanter`, `GameShop`, `GameSounds`, `GardenManager`, `ImageTracker`, `PlantGrowth`, `PlantSeed`, `PlantSpeciesData`, `PlayerDataSettings`, `PlayerProfile`, `PlayerProfileData`, `SpawnObject`, plus the Firebase rules (`database.rules.json`) and the set-up guides.
+<details>
+<summary>Scripts written or changed with AI help (<code>Assets/Scripts</code>)</summary>
 
-The plant facts in the Archive (Assets/Resources/Plants) were drafted with AI help and checked by the team.
+`AdminSpeedUpButton`, `ARFloorFinder`, `ArchiveCard`, `ArchiveInfoPage`, `ArchiveProgressBar`, `ARSessionRestarter`, `BasePotSeedPlanter`, `ButtonSounds`, `CareSupply`, `DisableTemplateObjectSpawner`, `FirebaseLoginUI`, `GameClock`, `GamePopup`, `GameShop`, `GameSounds`, `GameToast`, `GardenManager`, `GardenPots`, `GrabObject`, `HarvestRoller`, `ImageTracker`, `PlantArchive`, `PlantGrowth`, `PlantLibrary`, `PlantNotifications`, `PlantSeed`, `PlantSpecies`, `PlantSpeciesData`, `PlantState`, `PlayerDataSettings`, `PlayerProfile`, `PlayerProfileData`, `PlayerStatLabel`, `PointerInput`, `RewardPopups`, `SceneLoader`, `SeedDeliverySpawner`, `ShopBuyButton`, `ShopPopup`, `SignOutButton`, `SoftLockRescue`, `SpawnObject`.
+
+AI help was also used for the Firebase rules, the sample database JSON, the set-up guides, connecting the UI to the scenes, the plant facts in `Assets/Resources/Plants` (checked by the team) and drafting this README.
+
+</details>
