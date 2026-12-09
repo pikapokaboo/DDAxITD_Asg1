@@ -142,7 +142,7 @@ public class GardenManager : MonoBehaviour
     {
         if (isPaused)
         {
-            SaveGarden();
+            SaveGarden(true);
             ScheduleNotifications();
         }
         else
@@ -155,7 +155,7 @@ public class GardenManager : MonoBehaviour
 
     private void OnApplicationQuit()
     {
-        SaveGarden();
+        SaveGarden(true);
         ScheduleNotifications();
     }
 
@@ -165,7 +165,7 @@ public class GardenManager : MonoBehaviour
             return;
 
         // Covers leaving the scene, such as signing out.
-        SaveGarden();
+        SaveGarden(true);
         Instance = null;
     }
 
@@ -176,14 +176,14 @@ public class GardenManager : MonoBehaviour
     {
         if (!plants.Contains(plant))
             plants.Add(plant);
-        SaveGarden();
+        SaveGarden(true);
     }
 
     /// <summary>Stops tracking a plant that was harvested or cleared.</summary>
     public void RemovePlant(PlantState plant)
     {
         plants.Remove(plant);
-        SaveGarden();
+        SaveGarden(true);
     }
 
     /// <summary>Returns the growth, care and death settings for a species.</summary>
@@ -203,7 +203,7 @@ public class GardenManager : MonoBehaviour
     /// <summary>Moves every plant forward by the real time since the last update.</summary>
     private void AdvanceClockToNow()
     {
-        DateTime now = DateTime.UtcNow;
+        DateTime now = GameClock.UtcNow;
         float secondsPassed = (float)(now - clockUtc).TotalSeconds;
         clockUtc = now;
 
@@ -232,65 +232,118 @@ public class GardenManager : MonoBehaviour
     [Serializable]
     private class GardenSaveData
     {
-        // The moment the plant states were correct for. DateTime cannot be saved directly.
+        // The moment the plant states were correct for, in milliseconds since 1970.
+        // DateTime cannot be saved directly, and this format is easy for the website to read.
+        public long savedAtUnixMs;
+        // The older way of saving the moment, kept only so save files from before still load.
+        // Firebase cannot store numbers this large exactly, so new saves leave it at 0.
         public long savedAtUtcTicks;
         public List<PlantState> plants = new List<PlantState>();
+
+        public DateTime SavedAtUtc => savedAtUnixMs > 0
+            ? DateTimeOffset.FromUnixTimeMilliseconds(savedAtUnixMs).UtcDateTime
+            : new DateTime(savedAtUtcTicks, DateTimeKind.Utc);
     }
 
-    /// <summary>Writes every plant to the save file on the phone.</summary>
-    public void SaveGarden()
+    /// <summary>
+    /// Saves every plant to the phone, and online when signed in. Pass uploadNow for important
+    /// moments (planting, harvesting, closing the app); otherwise online saves are spaced out.
+    /// </summary>
+    public void SaveGarden(bool uploadNow = false)
     {
         nextAutoSaveTime = Time.realtimeSinceStartup + autoSaveSeconds;
         if (plantCatalog == null)
             return;
 
+        foreach (PlantState plant in plants)
+            plant.speciesName = plant.species.ToString();
+
         GardenSaveData data = new GardenSaveData
         {
-            savedAtUtcTicks = clockUtc.Ticks,
+            savedAtUnixMs = new DateTimeOffset(clockUtc).ToUnixTimeMilliseconds(),
             plants = plants
         };
+        string json = JsonUtility.ToJson(data);
 
         try
         {
-            File.WriteAllText(SaveFilePath, JsonUtility.ToJson(data));
+            File.WriteAllText(SaveFilePath, json);
         }
         catch (Exception exception)
         {
-            Debug.LogWarning("Could not save the garden: " + exception.Message, this);
+            Debug.LogWarning("Could not save the garden on this phone: " + exception.Message, this);
         }
+
+        // Existing is used instead of Instance so closing the app never creates a new profile.
+        if (PlayerProfile.Existing != null)
+            PlayerProfile.Existing.UploadGarden(json, uploadNow);
     }
 
     private void LoadGarden()
     {
-        clockUtc = DateTime.UtcNow;
+        clockUtc = GameClock.UtcNow;
         loadedSaveFilePath = Path.Combine(Application.persistentDataPath, SaveFileNameForPlayer());
         MoveSharedSaveToPlayer();
-        if (plantCatalog == null || !File.Exists(SaveFilePath))
+        if (plantCatalog == null)
             return;
+
+        // The phone's save and the online save can differ, for example after playing on another
+        // phone. Use whichever was saved most recently.
+        GardenSaveData localSave = ReadLocalSave();
+        GardenSaveData cloudSave = PlayerProfile.Existing != null ? ParseSave(PlayerProfile.Existing.CloudGardenJson) : null;
+        GardenSaveData newestSave = localSave;
+        if (cloudSave != null && (localSave == null || cloudSave.SavedAtUtc > localSave.SavedAtUtc))
+            newestSave = cloudSave;
+
+        if (newestSave == null)
+            return;
+
+        foreach (PlantState plant in newestSave.plants)
+        {
+            if (plant != null && plant.stage >= 1 && plant.stage <= PlantState.FinalStage)
+                plants.Add(plant);
+        }
+
+        // Start the clock from the save time, so the first update applies all the time away.
+        DateTime savedAt = newestSave.SavedAtUtc;
+        if (savedAt < clockUtc)
+            clockUtc = savedAt;
+
+        string source = newestSave == cloudSave ? "online" : "on this phone";
+        Debug.Log($"Loaded {plants.Count} plant(s) saved {source}. Time away: {(GameClock.UtcNow - clockUtc).TotalMinutes:0.0} minutes.", this);
+    }
+
+    private GardenSaveData ReadLocalSave()
+    {
+        if (!File.Exists(SaveFilePath))
+            return null;
 
         try
         {
-            GardenSaveData data = JsonUtility.FromJson<GardenSaveData>(File.ReadAllText(SaveFilePath));
-            if (data == null || data.plants == null)
-                return;
-
-            foreach (PlantState plant in data.plants)
-            {
-                if (plant != null && plant.stage >= 1 && plant.stage <= PlantState.FinalStage)
-                    plants.Add(plant);
-            }
-
-            // Start the clock from the save time, so the first update applies all the time away.
-            DateTime savedAt = new DateTime(data.savedAtUtcTicks, DateTimeKind.Utc);
-            if (savedAt < clockUtc)
-                clockUtc = savedAt;
-
-            Debug.Log($"Loaded {plants.Count} saved plant(s). Time away: {(DateTime.UtcNow - clockUtc).TotalMinutes:0.0} minutes.", this);
+            return ParseSave(File.ReadAllText(SaveFilePath));
         }
         catch (Exception exception)
         {
-            Debug.LogWarning("The garden save file could not be read, so the garden starts empty: " + exception.Message, this);
-            plants.Clear();
+            Debug.LogWarning("The garden save file on this phone could not be read: " + exception.Message, this);
+            return null;
+        }
+    }
+
+    /// <summary>Turns saved text back into garden data. Returns null if it is empty or damaged.</summary>
+    private GardenSaveData ParseSave(string json)
+    {
+        if (string.IsNullOrEmpty(json))
+            return null;
+
+        try
+        {
+            GardenSaveData data = JsonUtility.FromJson<GardenSaveData>(json);
+            return data != null && data.plants != null ? data : null;
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning("A garden save could not be read: " + exception.Message, this);
+            return null;
         }
     }
 
@@ -392,7 +445,7 @@ public class GardenManager : MonoBehaviour
         PlantCareRules rules = GetRules(plant.species);
         PlantForecast forecast = plant.Forecast(rules);
         string plantName = plant.species.ToString();
-        DateTime now = DateTime.UtcNow;
+        DateTime now = GameClock.UtcNow;
 
         // 1. The moment the water runs out and growth stops. (Fertiliser is optional, so no alert for it.)
         if (forecast.secondsUntilNeedsCare >= 0f)

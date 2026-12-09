@@ -20,6 +20,8 @@ public class CareSupply : MonoBehaviour
     private const float TiltDuration = 0.35f;
     private const float PourDuration = 2f;
     private const float ShrinkDuration = 0.4f;
+    // Material in Assets/Resources that makes sure the particle shader is included in builds.
+    private const string ParticleMaterialResourcePath = "CareSupplyParticle";
 
     [Header("Supply type")]
     [Tooltip("Choose which plant reserve this supply refills.")]
@@ -283,7 +285,8 @@ public class CareSupply : MonoBehaviour
         collision.enabled = true;
         collision.type = ParticleSystemCollisionType.World;
         collision.mode = ParticleSystemCollisionMode.Collision3D;
-        collision.quality = ParticleSystemCollisionQuality.High;
+        // Medium is accurate enough for small drops and much cheaper on phones than High.
+        collision.quality = ParticleSystemCollisionQuality.Medium;
         collision.bounce = 0f;
         collision.dampen = 1f;
         collision.lifetimeLoss = 1f;
@@ -345,10 +348,17 @@ public class CareSupply : MonoBehaviour
         if (cachedMaterial != null)
             return cachedMaterial;
 
-        Shader particleShader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+        // Copy the material in Assets/Resources. Because that asset uses the URP particle shader,
+        // Unity includes the shader in phone builds. Shader.Find alone only works in the Editor,
+        // since builds leave out shaders that no material uses.
+        Material template = Resources.Load<Material>(ParticleMaterialResourcePath);
+        Shader particleShader = template != null
+            ? template.shader
+            : Shader.Find("Universal Render Pipeline/Particles/Unlit");
         if (particleShader == null)
         {
-            Debug.LogError("The URP Particles/Unlit shader could not be found.", this);
+            Debug.LogError($"The URP Particles/Unlit shader could not be found. Make sure " +
+                           $"Assets/Resources/{ParticleMaterialResourcePath}.mat exists.", this);
             return null;
         }
 

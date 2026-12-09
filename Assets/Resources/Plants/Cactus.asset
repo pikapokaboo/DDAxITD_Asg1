@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75872368bb3e10c995fa0a3faef5f849, type: 3}
+  m_Name: Cactus
+  m_EditorClassIdentifier: Assembly-CSharp::PlantSpeciesData
+  species: 1
+  displayName: Cactus
+  icon: {fileID: 0}
+  description: "Cacti are desert plants that store water in their thick, fleshy stems. Their spines are changed leaves: they lose far less water than flat leaves, shade the stem and keep animals away. Many cacti only open their breathing pores at night, when it is cooler, to save water."
+  careTips: "Place cacti in the brightest spot you have. Water only when the soil has dried out completely, and water less in cooler, darker months. Use gritty, fast-draining soil and a pot with a drainage hole, because too much water rots the roots."
+  funFacts:
+  - "Some cacti can live for over 100 years."
+  - "A saguaro cactus usually grows its first arm only after 50 to 75 years."
+  - "Prickly pear cactus fruit and pads are eaten in many countries."
+  stage1Prefab: {fileID: 78604513210114458, guid: 1155a5402106f9641916130bcc9a192b, type: 3}
+  stage2Prefab: {fileID: 5387458183816178713, guid: 5e868486cbf244f43892bf9615f16488, type: 3}
+  stage3Prefab: {fileID: 1629280382978550205, guid: 819f346eb76d87c499cde916d413b6b3, type: 3}
+  stage1DeadPrefab: {fileID: 6892944353675021459, guid: a797621d4c75d074186d95d7b58aee90, type: 3}
+  stage2DeadPrefab: {fileID: 5432639153590920166, guid: cf2d29c91705a784ea4b55038a807fba, type: 3}
+  stage3DeadPrefab: {fileID: 5367796570110291986, guid: fde508dc141dcdf4bb9acb570c0a1448, type: 3}
+  stage1To2Days: 365
+  stage2To3Days: 365
+  waterDaysPerRefill: 120
+  fertiliserDaysPerRefill: 90
+  seedPrice: 60
+  sellPricePerItem: 45
+  minYield: 1
+  maxYield: 3
+  gramsPerItem: 150

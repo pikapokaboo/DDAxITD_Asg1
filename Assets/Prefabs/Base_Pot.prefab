@@ -166,37 +166,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BasePotSeedPlanter
   secondsPerGameDay: 60
-  bananaStage1Prefab: {fileID: 8087443924138113188, guid: aa0d3fbc4c541194fb4d0ea666e3c93d, type: 3}
-  bananaStage2Prefab: {fileID: 8533060289605056483, guid: 840dea794f469a345a5005a200713789, type: 3}
-  bananaStage3Prefab: {fileID: 3887815797435108462, guid: 2822c99eb457b454d9d309c3272969e9, type: 3}
-  cactusStage1Prefab: {fileID: 78604513210114458, guid: 1155a5402106f9641916130bcc9a192b, type: 3}
-  cactusStage2Prefab: {fileID: 5387458183816178713, guid: 5e868486cbf244f43892bf9615f16488, type: 3}
-  cactusStage3Prefab: {fileID: 1629280382978550205, guid: 819f346eb76d87c499cde916d413b6b3, type: 3}
-  chiliStage1Prefab: {fileID: 7763376801352818687, guid: 0afa90e8e5f3b6a41a86de1cdb375d51, type: 3}
-  chiliStage2Prefab: {fileID: 7519787643586528923, guid: b0fc21fca0c19d74481c8e0ce0292648, type: 3}
-  chiliStage3Prefab: {fileID: 8765611879716504147, guid: 49521309f4c8d8942be49e8c22962400, type: 3}
-  bananaStage1DeadPrefab: {fileID: 758199789016051617, guid: 663c55f8c5493734d8b97284360bf346, type: 3}
-  bananaStage2DeadPrefab: {fileID: 7896601130218282979, guid: 9c66460119b8d514a9470a71955e50b3, type: 3}
-  bananaStage3DeadPrefab: {fileID: 7002336527044294801, guid: b8ce780c75a78e449884f535f50221c4, type: 3}
-  cactusStage1DeadPrefab: {fileID: 6892944353675021459, guid: a797621d4c75d074186d95d7b58aee90, type: 3}
-  cactusStage2DeadPrefab: {fileID: 5432639153590920166, guid: cf2d29c91705a784ea4b55038a807fba, type: 3}
-  cactusStage3DeadPrefab: {fileID: 5367796570110291986, guid: fde508dc141dcdf4bb9acb570c0a1448, type: 3}
-  chiliStage1DeadPrefab: {fileID: 2918652534166288828, guid: 2cdebce63e37f3b4b96d78892fe7b68c, type: 3}
-  chiliStage2DeadPrefab: {fileID: 6808772020285903027, guid: b72fa85a9d01ac54a95bca260109b7f8, type: 3}
-  chiliStage3DeadPrefab: {fileID: 1877668115845036826, guid: 782927c862b3e4341a517d900a5bcfb3, type: 3}
   daysWithoutCareBeforeDeath: 30
-  bananaStage1To2Days: 120
-  bananaStage2To3Days: 240
-  cactusStage1To2Days: 365
-  cactusStage2To3Days: 365
-  chiliStage1To2Days: 56
-  chiliStage2To3Days: 75
-  bananaWaterDaysPerRefill: 28
-  bananaFertiliserDaysPerRefill: 56
-  cactusWaterDaysPerRefill: 120
-  cactusFertiliserDaysPerRefill: 90
-  chiliWaterDaysPerRefill: 18
-  chiliFertiliserDaysPerRefill: 32
 --- !u!1 &6121525651255374539
 GameObject:
   m_ObjectHideFlags: 0

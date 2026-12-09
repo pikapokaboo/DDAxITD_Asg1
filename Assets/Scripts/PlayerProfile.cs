@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Firebase.Auth;
 using Firebase.Database;
 using Firebase.Extensions;
@@ -21,14 +22,28 @@ public class PlayerProfile : MonoBehaviour
     private const string UsersPath = "users";
     // Wait this long after a change before saving, so a burst of changes becomes one save.
     private const float SaveDelaySeconds = 2f;
+    // How long to wait before trying again after a save fails.
+    private const float SaveRetrySeconds = 30f;
+    // How long signing in waits for the player's data before showing an error.
+    private const float LoadTimeLimitSeconds = 15f;
+    // Every player's planted pots are stored separately under gardens/{their Firebase user id}.
+    private const string GardensPath = "gardens";
+    // Small garden changes upload at most this often. Important changes upload straight away.
+    private const float GardenUploadIntervalSeconds = 30f;
+    // Dates are saved as text like 2026-12-09 so the website can read them easily.
+    private const string DateFormat = "yyyy-MM-dd";
 
     private static PlayerProfile instance;
 
     private PlayerProfileData data = new PlayerProfileData();
     private DatabaseReference userReference;
+    private DatabaseReference gardenReference;
     private string userId;
     private bool saveQueued;
     private float saveDueTime;
+    private float nextGardenUploadTime;
+    private bool isListeningForServerTime;
+    private bool hasCheckedDailyReward;
 
     // ---------- Events for UI (none is connected yet) ----------
 
@@ -38,6 +53,14 @@ public class PlayerProfile : MonoBehaviour
     public static event Action<HarvestedProduce> HarvestRolled;
     /// <summary>Called the first time a seed packet is scanned for a species.</summary>
     public static event Action<PlantSpecies> SeedUnlocked;
+    /// <summary>Called when the first sign-in of the day gives coins, so a pop-up can show the streak.</summary>
+    public static event Action<DailyReward> DailyRewardClaimed;
+
+    /// <summary>
+    /// The profile if one already exists, without creating one. Use this while the app is closing,
+    /// when creating a new object would leave it behind in the scene.
+    /// </summary>
+    public static PlayerProfile Existing => instance;
 
     /// <summary>The one player profile. Created automatically when first needed.</summary>
     public static PlayerProfile Instance
@@ -91,9 +114,13 @@ public class PlayerProfile : MonoBehaviour
         }
 
         DatabaseReference reference;
+        DatabaseReference gardenRef;
         try
         {
-            reference = GetDatabase().GetReference(UsersPath).Child(user.UserId);
+            FirebaseDatabase database = GetDatabase();
+            reference = database.GetReference(UsersPath).Child(user.UserId);
+            gardenRef = database.GetReference(GardensPath).Child(user.UserId);
+            ListenForServerTime(database);
         }
         catch (Exception exception)
         {
@@ -103,40 +130,109 @@ public class PlayerProfile : MonoBehaviour
             return;
         }
 
-        reference.GetValueAsync().ContinueWithOnMainThread(task =>
+        // Without internet the database can wait forever, so give up after a time limit.
+        // "finished" makes sure only one of the two (the answer or the time limit) is used.
+        bool finished = false;
+        StartCoroutine(FailLoadAfterTimeLimit(() =>
         {
-            if (task.IsFaulted || task.IsCanceled)
+            if (finished)
+                return;
+            finished = true;
+            Debug.LogWarning("Loading the player's data took too long.", this);
+            onFinished?.Invoke(false, "Could not reach the game database. Check your internet connection and try again.");
+        }));
+
+        // Step 1: load the account (coins, seeds, records).
+        reference.GetValueAsync().ContinueWithOnMainThread(profileTask =>
+        {
+            if (finished)
+                return;
+
+            if (profileTask.IsFaulted || profileTask.IsCanceled)
             {
-                string details = task.Exception != null ? task.Exception.GetBaseException().Message : "The request was cancelled.";
-                Debug.LogError("Could not load the player's data: " + details, this);
-                onFinished?.Invoke(false, "Could not load your garden data. " + details);
+                finished = true;
+                Debug.LogError("Could not load the player's data: " + DescribeFailure(profileTask), this);
+                onFinished?.Invoke(false, "Could not load your account data. " + DescribeFailure(profileTask));
                 return;
             }
 
-            DataSnapshot snapshot = task.Result;
-            bool isNewAccount = !snapshot.Exists;
-            PlayerProfileData loadedData = isNewAccount
-                ? CreateNewAccountData()
-                : JsonUtility.FromJson<PlayerProfileData>(snapshot.GetRawJsonValue());
+            // Step 2: load the plants saved online, so the garden can follow the player to a new phone.
+            gardenRef.GetValueAsync().ContinueWithOnMainThread(gardenTask =>
+            {
+                if (finished)
+                    return;
+                finished = true;
 
-            if (loadedData == null)
-                loadedData = CreateNewAccountData();
-            loadedData.FillMissingParts();
-            // Keep the email up to date so the website can show who the account belongs to.
-            loadedData.email = user.Email;
+                if (gardenTask.IsFaulted || gardenTask.IsCanceled)
+                {
+                    Debug.LogError("Could not load the player's garden: " + DescribeFailure(gardenTask), this);
+                    onFinished?.Invoke(false, "Could not load your garden. " + DescribeFailure(gardenTask));
+                    return;
+                }
 
-            // Only switch to the account once its data has arrived, so empty data is never saved over it.
-            data = loadedData;
-            userId = user.UserId;
-            userReference = reference;
-
-            if (isNewAccount)
-                SaveNow();
-
-            Debug.Log($"Loaded player data for {user.Email}: {data.coins} coins.", this);
-            Changed?.Invoke();
-            onFinished?.Invoke(true, null);
+                FinishLoading(user, reference, gardenRef, profileTask.Result, gardenTask.Result);
+                onFinished?.Invoke(true, null);
+            });
         });
+    }
+
+    /// <summary>Switches the profile to the loaded account once all of its data has arrived.</summary>
+    private void FinishLoading(FirebaseUser user, DatabaseReference profileRef, DatabaseReference gardenRef,
+        DataSnapshot profileSnapshot, DataSnapshot gardenSnapshot)
+    {
+        bool isNewAccount = !profileSnapshot.Exists;
+        PlayerProfileData loadedData = isNewAccount
+            ? CreateNewAccountData()
+            : JsonUtility.FromJson<PlayerProfileData>(profileSnapshot.GetRawJsonValue());
+
+        if (loadedData == null)
+            loadedData = CreateNewAccountData();
+        loadedData.FillMissingParts();
+        // Keep the email up to date so the website can show who the account belongs to.
+        loadedData.email = user.Email;
+
+        // Only switch to the account once its data has arrived, so empty data is never saved over it.
+        data = loadedData;
+        userId = user.UserId;
+        userReference = profileRef;
+        gardenReference = gardenRef;
+        CloudGardenJson = gardenSnapshot.Exists ? gardenSnapshot.GetRawJsonValue() : null;
+        hasCheckedDailyReward = false;
+        PendingDailyReward = null;
+
+        if (isNewAccount)
+            SaveNow();
+
+        Debug.Log($"Loaded player data for {user.Email}: {data.coins} coins.", this);
+        Changed?.Invoke();
+    }
+
+    private static string DescribeFailure(System.Threading.Tasks.Task task)
+    {
+        return task.Exception != null ? task.Exception.GetBaseException().Message : "The request was cancelled.";
+    }
+
+    /// <summary>
+    /// Asks Firebase how far the phone's clock is from the server's, so the game clock cannot be
+    /// cheated by changing the phone's time. Firebase keeps sending updates while connected.
+    /// </summary>
+    private void ListenForServerTime(FirebaseDatabase database)
+    {
+        if (isListeningForServerTime)
+            return;
+
+        isListeningForServerTime = true;
+        database.GetReference(".info/serverTimeOffset").ValueChanged += (sender, args) =>
+        {
+            if (args.DatabaseError == null && args.Snapshot != null && args.Snapshot.Value != null)
+                GameClock.SetServerOffset(Convert.ToDouble(args.Snapshot.Value));
+        };
+    }
+
+    private static System.Collections.IEnumerator FailLoadAfterTimeLimit(Action onTimeLimitReached)
+    {
+        yield return new WaitForSecondsRealtime(LoadTimeLimitSeconds);
+        onTimeLimitReached();
     }
 
     /// <summary>Saves any waiting changes, then forgets the account. Call this when the player signs out.</summary>
@@ -146,9 +242,79 @@ public class PlayerProfile : MonoBehaviour
             SaveNow();
 
         userReference = null;
+        gardenReference = null;
         userId = null;
+        CloudGardenJson = null;
+        PendingDailyReward = null;
         data = new PlayerProfileData();
         Changed?.Invoke();
+    }
+
+    // ---------- Garden saved online ----------
+
+    /// <summary>
+    /// The plants saved online when the player signed in, kept up to date with each upload.
+    /// The Garden Manager compares it with the phone's own save and uses whichever is newer.
+    /// </summary>
+    public string CloudGardenJson { get; private set; }
+
+    /// <summary>
+    /// Saves the garden online. Small changes are grouped so the garden uploads at most once every
+    /// few seconds; pass uploadNow for important moments, such as planting or closing the app.
+    /// </summary>
+    public void UploadGarden(string gardenJson, bool uploadNow)
+    {
+        if (!IsSignedIn || gardenReference == null || string.IsNullOrEmpty(gardenJson))
+            return;
+
+        CloudGardenJson = gardenJson;
+        if (!uploadNow && Time.unscaledTime < nextGardenUploadTime)
+            return;
+
+        nextGardenUploadTime = Time.unscaledTime + GardenUploadIntervalSeconds;
+        gardenReference.SetRawJsonValueAsync(gardenJson).ContinueWithOnMainThread(task =>
+        {
+            if (task.IsFaulted || task.IsCanceled)
+                Debug.LogWarning("Could not save the garden online. It is still saved on this phone. " + DescribeFailure(task));
+        });
+    }
+
+    // ---------- Daily reward ----------
+
+    /// <summary>A daily reward given this session, for a pop-up to show. Null if none.</summary>
+    public DailyReward PendingDailyReward { get; private set; }
+
+    /// <summary>Call after the reward pop-up has been shown, so it is not shown twice.</summary>
+    public void MarkDailyRewardShown()
+    {
+        PendingDailyReward = null;
+    }
+
+    /// <summary>
+    /// Gives coins the first time the player signs in each day. Signing in on days in a row builds
+    /// a streak that adds bonus coins, up to a limit. Uses the server's date so it cannot be cheated
+    /// by changing the phone's clock.
+    /// </summary>
+    private void TryClaimDailyReward()
+    {
+        PlayerDataSettings settings = PlayerDataSettings.Current;
+        DateTime today = GameClock.TodayInRewardTimeZone;
+        string todayText = today.ToString(DateFormat, CultureInfo.InvariantCulture);
+        if (data.lastDailyRewardDate == todayText)
+            return;
+
+        string yesterdayText = today.AddDays(-1).ToString(DateFormat, CultureInfo.InvariantCulture);
+        data.dailyStreak = data.lastDailyRewardDate == yesterdayText ? data.dailyStreak + 1 : 1;
+        data.lastDailyRewardDate = todayText;
+
+        int bonusDays = Mathf.Min(data.dailyStreak, settings.DailyRewardMaxStreakDays) - 1;
+        int coins = settings.DailyRewardCoins + bonusDays * settings.DailyRewardBonusPerStreakDay;
+
+        // EarnCoins also saves the new date and streak.
+        EarnCoins(coins);
+        PendingDailyReward = new DailyReward(coins, data.dailyStreak);
+        Debug.Log($"Daily reward: {coins} coins for a {data.dailyStreak}-day streak.", this);
+        DailyRewardClaimed?.Invoke(PendingDailyReward);
     }
 
     // ---------- Coins ----------
@@ -269,7 +435,9 @@ public class PlayerProfile : MonoBehaviour
     {
         data.fullyGrown.Add(species, 1);
 
-        HarvestedProduce produce = HarvestRoller.Roll(species, hadCarefulCare);
+        HarvestedProduce produce = HarvestRoller.Roll(species, hadCarefulCare, IsPityDue());
+        UpdatePityCounter(produce);
+        UpdatePersonalBest(species, produce);
         data.produce.Add(produce);
         Debug.Log($"Harvested {produce.yield} {produce.quality} {produce.species} " +
                   $"({produce.weightGrams} g), worth {produce.sellValue} coins.", this);
@@ -277,6 +445,35 @@ public class PlayerProfile : MonoBehaviour
         MarkChanged();
         HarvestRolled?.Invoke(produce);
         return produce;
+    }
+
+    /// <summary>
+    /// The pity counter: after a set number of harvests in a row without a rare result,
+    /// the next harvest is guaranteed to be at least the pity quality. A limit of 0 turns this off.
+    /// </summary>
+    private bool IsPityDue()
+    {
+        int limit = PlayerDataSettings.Current.PityAfterHarvests;
+        return limit > 0 && data.harvestsSinceRare + 1 >= limit;
+    }
+
+    private void UpdatePityCounter(HarvestedProduce produce)
+    {
+        if (produce.Quality >= PlayerDataSettings.Current.PityQuality)
+            data.harvestsSinceRare = 0;
+        else
+            data.harvestsSinceRare++;
+    }
+
+    /// <summary>Keeps the most valuable harvest of each plant, for a "personal best" display.</summary>
+    private void UpdatePersonalBest(PlantSpecies species, HarvestedProduce produce)
+    {
+        HarvestedProduce currentBest = data.personalBests.Get(species);
+        if (currentBest != null && produce.sellValue <= currentBest.sellValue)
+            return;
+
+        produce.wasPersonalBest = true;
+        data.personalBests.Set(species, produce);
     }
 
     /// <summary>
@@ -302,6 +499,13 @@ public class PlayerProfile : MonoBehaviour
     {
         if (saveQueued && Time.unscaledTime >= saveDueTime)
             SaveNow();
+
+        // The daily reward waits for the server's time, so changing the phone's date cannot claim it twice.
+        if (IsSignedIn && !hasCheckedDailyReward && GameClock.IsUsingServerTime)
+        {
+            hasCheckedDailyReward = true;
+            TryClaimDailyReward();
+        }
     }
 
     // Unity does not run in the background, so save straight away when the app is minimised or closed.
@@ -333,15 +537,23 @@ public class PlayerProfile : MonoBehaviour
         if (!IsSignedIn)
             return;
 
-        data.lastSavedAtUnixMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        data.lastSavedAtUnixMs = GameClock.UnixTimeMilliseconds;
         string json = JsonUtility.ToJson(data);
 
-        userReference.SetRawJsonValueAsync(json).ContinueWithOnMainThread(task =>
+        DatabaseReference savedReference = userReference;
+        savedReference.SetRawJsonValueAsync(json).ContinueWithOnMainThread(task =>
         {
-            if (task.IsFaulted || task.IsCanceled)
+            if (!task.IsFaulted && !task.IsCanceled)
+                return;
+
+            string details = task.Exception != null ? task.Exception.GetBaseException().Message : "The request was cancelled.";
+            Debug.LogWarning($"Could not save the player's data. Trying again in {SaveRetrySeconds} seconds. " + details);
+
+            // Try again later, but only if the same player is still signed in.
+            if (userReference == savedReference && !saveQueued)
             {
-                string details = task.Exception != null ? task.Exception.GetBaseException().Message : "The request was cancelled.";
-                Debug.LogWarning("Could not save the player's data. It will be tried again on the next change. " + details);
+                saveQueued = true;
+                saveDueTime = Time.unscaledTime + SaveRetrySeconds;
             }
         });
     }
@@ -353,7 +565,7 @@ public class PlayerProfile : MonoBehaviour
         {
             coins = settings.StartingCoins,
             fertiliser = settings.StartingFertiliser,
-            createdAtUnixMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+            createdAtUnixMs = GameClock.UnixTimeMilliseconds
         };
     }
 
@@ -368,5 +580,18 @@ public class PlayerProfile : MonoBehaviour
     {
         if (instance == this)
             instance = null;
+    }
+}
+
+/// <summary>The coins given by one daily reward and the streak that earned them.</summary>
+public class DailyReward
+{
+    public readonly int coins;
+    public readonly int streakDays;
+
+    public DailyReward(int coins, int streakDays)
+    {
+        this.coins = coins;
+        this.streakDays = streakDays;
     }
 }
