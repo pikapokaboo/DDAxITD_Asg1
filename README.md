@@ -7,7 +7,7 @@ Planterra promotes a real seed store. Players scan the image on a real seed pack
 | | |
 | --- | --- |
 | **Team** | BackPain |
-| **Members** | Reyner Chye (S10270880E), _kori fill here_ |
+| **Members** | Reyner Chye (S10270880E), Chloe Gabriella Kwie (S10272750C) |
 | **Platform** | Android / iOS (AR Foundation), tested in the Unity Editor with XR Simulation |
 | **Unity** | Unity 6 (6000.3.13f1), AR Foundation 6.5, XR Interaction Toolkit 3.5 |
 | **Backend** | Firebase Authentication + Realtime Database |
@@ -56,11 +56,15 @@ Planterra promotes a real seed store. Players scan the image on a real seed pack
 
 ### Wireframes
 
-_Add the screenshots or wireframes of each screen here:_
+<img width="835" height="151" alt="image" src="https://github.com/user-attachments/assets/14d93780-0ef4-4989-88fc-271a159e9dbc" />
+
 
 | Login / Sign Up | Main Menu | AR Garden | Shop | Archive |
 | --- | --- | --- | --- | --- |
-| _image_ | _image_ | _image_ | _image_ | _image_ |
+| <img width="182" height="406" alt="image" src="https://github.com/user-attachments/assets/aa16dbeb-38c9-451a-a491-849056b1dd9c" />
+ | <img width="182" height="409" alt="image" src="https://github.com/user-attachments/assets/44e2607a-fbf1-48f0-8e5f-2a11d2677805" />
+ | _image_ | _image_ | _image_
+ |
 
 ---
 
