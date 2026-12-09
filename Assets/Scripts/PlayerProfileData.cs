@@ -30,6 +30,9 @@ public class PlayerProfileData
     // The biggest harvest (largest sizeMultiplier) of any plant, for the website's leaderboard.
     // A sizeMultiplier of 0 means the player has not harvested anything yet.
     public HarvestedProduce biggestHarvest = new HarvestedProduce();
+    // When the player completed the Archive (grew every plant once), the game's main goal.
+    // 0 means not completed yet. The website can use it to show who has finished.
+    public long archiveCompletedAtUnixMs;
 
     // ---------- Rewards ----------
     // Harvests in a row below the pity quality. When it reaches the limit, the next harvest is guaranteed rare.

@@ -1,9 +1,12 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Turns rewards into pop-ups, so the player sees what they earned:
 /// - Harvests: the quality, how many, the weight and size, the coins, and any special bonus.
 /// - Daily reward: the coins and how many days in a row the player has signed in.
+/// - Archive: a new page opening, and completing the Archive, which is the end of the game's goal.
+///   The completion pop-up's button takes the player back to the main menu.
 /// Put it next to a GamePopup (it uses GamePopup.Show). The daily reward is claimed in the background
 /// after signing in, so it may arrive while this scene is open or before it; both cases are covered.
 /// </summary>
@@ -19,16 +22,24 @@ public class RewardPopups : MonoBehaviour
     [Tooltip("Colour of the coins line and bonus lines.")]
     [SerializeField] private Color highlightColor = new Color(0.78f, 0.32f, 0.55f);
 
+    [Header("Game complete")]
+    [Tooltip("The scene the \"Archive complete\" pop-up sends the player back to. Must be in Build Settings.")]
+    [SerializeField] private string mainMenuSceneName = "MainMenu";
+
     private void OnEnable()
     {
         PlayerProfile.HarvestRolled += ShowHarvest;
         PlayerProfile.DailyRewardClaimed += ShowDailyReward;
+        PlayerProfile.ArchivePageUnlocked += ShowArchivePage;
+        PlayerProfile.ArchiveCompleted += ShowArchiveComplete;
     }
 
     private void OnDisable()
     {
         PlayerProfile.HarvestRolled -= ShowHarvest;
         PlayerProfile.DailyRewardClaimed -= ShowDailyReward;
+        PlayerProfile.ArchivePageUnlocked -= ShowArchivePage;
+        PlayerProfile.ArchiveCompleted -= ShowArchiveComplete;
     }
 
     private void Start()
@@ -71,6 +82,42 @@ public class RewardPopups : MonoBehaviour
         GamePopup.Show("Daily reward", message);
         // Only show it once, even when another scene with a pop-up opens later.
         PlayerProfile.Instance.MarkDailyRewardShown();
+    }
+
+    private void ShowArchivePage(PlantSpecies species)
+    {
+        PlantSpeciesData plant = PlantLibrary.Get(species);
+        string plantName = plant != null ? plant.DisplayName : species.ToString();
+
+        string message = $"You grew your first {plantName}!\nIts page is now open in the Archive.\n" +
+                         Colored($"<b>{PlantArchive.ProgressText}</b>", highlightColor);
+
+        // The last page gets its own "complete" pop-up straight after, so only hint at the goal before then.
+        if (!PlantArchive.IsComplete)
+            message += "\nGrow every plant to complete the Archive.";
+
+        GamePopup.Show("New Archive page!", message);
+    }
+
+    private void ShowArchiveComplete()
+    {
+        string message = "You have grown every plant in Planterra and filled the whole Archive.\n" +
+                         Colored("<b>You are a Planterra Gardener!</b>", highlightColor) +
+                         "\nThanks for playing. Your garden stays open if you want to keep growing.";
+
+        // The end of the game: the button takes the player back to the start.
+        GamePopup.Show("Archive complete!", message, "Main Menu", OpenMainMenu);
+    }
+
+    private void OpenMainMenu()
+    {
+        if (SceneManager.GetActiveScene().name == mainMenuSceneName)
+            return;
+
+        if (Application.CanStreamedLevelBeLoaded(mainMenuSceneName))
+            SceneManager.LoadScene(mainMenuSceneName);
+        else
+            Debug.LogWarning($"Scene '{mainMenuSceneName}' is not in Build Settings, so the game cannot go back to it.", this);
     }
 
     private Color QualityColor(ProduceQuality quality)

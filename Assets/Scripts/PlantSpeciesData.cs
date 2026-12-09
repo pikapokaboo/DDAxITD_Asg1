@@ -25,6 +25,26 @@ public class PlantSpeciesData : ScriptableObject
     [Tooltip("Short fun facts, one per line in the list.")]
     [SerializeField, TextArea(2, 4)] private string[] funFacts;
 
+    [Header("Archive fact sheet (real-life plant)")]
+    [Tooltip("The plant's scientific (Latin) name, for example \"Capsicum annuum\". Shown in italics on the archive page.")]
+    [SerializeField] private string scientificName;
+    [Tooltip("A short catchy line under the name, for example \"Small plant, big heat\".")]
+    [SerializeField] private string tagline;
+    [Tooltip("Where the plant first comes from.")]
+    [SerializeField] private string origin;
+    [Tooltip("What kind of plant it is, for example herb, shrub or succulent.")]
+    [SerializeField] private string plantType;
+    [Tooltip("How hard the real plant is to grow at home.")]
+    [SerializeField] private CareDifficulty careDifficulty = CareDifficulty.Easy;
+    [Tooltip("How much light the real plant needs.")]
+    [SerializeField] private string sunlight;
+    [Tooltip("How often to water the real plant.")]
+    [SerializeField] private string watering;
+    [Tooltip("Roughly how long the real plant takes from seed to harvest.")]
+    [SerializeField] private string realGrowTime;
+    [Tooltip("Which part people eat or use.")]
+    [SerializeField] private string usefulPart;
+
     [Header("Stage models")]
     [Tooltip("The model for each growth stage, from seedling (1) to fully grown (3).")]
     [SerializeField] private GameObject stage1Prefab;
@@ -68,6 +88,15 @@ public class PlantSpeciesData : ScriptableObject
     public string Description => description;
     public string CareTips => careTips;
     public string[] FunFacts => funFacts;
+    public string ScientificName => scientificName;
+    public string Tagline => tagline;
+    public string Origin => origin;
+    public string PlantType => plantType;
+    public CareDifficulty CareDifficulty => careDifficulty;
+    public string Sunlight => sunlight;
+    public string Watering => watering;
+    public string RealGrowTime => realGrowTime;
+    public string UsefulPart => usefulPart;
 
     public float WaterDaysPerRefill => waterDaysPerRefill;
     public float FertiliserDaysPerRefill => fertiliserDaysPerRefill;
@@ -102,4 +131,12 @@ public class PlantSpeciesData : ScriptableObject
             return dead ? stage3DeadPrefab : stage3Prefab;
         return null;
     }
+}
+
+/// <summary>How hard a real plant is to grow at home, shown on its archive page.</summary>
+public enum CareDifficulty
+{
+    Easy,
+    Medium,
+    Hard
 }

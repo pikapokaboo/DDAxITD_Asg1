@@ -4,7 +4,7 @@
 
 | Path | Written by | Holds |
 | --- | --- | --- |
-| `users/{uid}` | `PlayerProfile.cs` | Coins, seeds waiting to be planted, free shop seeds, fertiliser, pots owned, plants killed, fully grown counts, personal bests, biggest harvest (leaderboard), daily streak |
+| `users/{uid}` | `PlayerProfile.cs` | Coins, seeds waiting to be planted, free shop seeds, fertiliser, pots owned, plants killed, fully grown counts, personal bests, biggest harvest (leaderboard), daily streak, when the Archive was completed (`archiveCompletedAtUnixMs`, 0 = not yet) |
 | `gardens/{uid}` | `GardenManager.cs` (through `PlayerProfile.UploadGarden`) | The plants currently in pots, so a garden follows the player to another phone |
 | `admins/{uid}` | You, by hand in the console | `true` for the team's accounts. In the game: unlimited coins, seeds and fertiliser, all pots, everything unlocked and the Speed Up button. On the website: can read every player (leaderboards and statistics) |
 

@@ -151,33 +151,55 @@ public class ImageTracker : MonoBehaviour
             return true;
 
         PacketScanResult result = PlayerProfile.Instance.ScanSeedPacket(species, GardenPots.FreeForNewSeed > 0);
-        string plantName = PlantDisplayName(species);
 
         switch (result)
         {
             case PacketScanResult.UnlockedWithSeed:
                 packetSeedsGiven.Add(species);
                 reportedPackets.Add(species);
-                GameToast.Show($"{plantName} unlocked! Drop the free seed into an empty pot.");
+                ShowScanCard(species, true, "Your free seed is on the packet. Drop it into an empty pot!");
                 return true;
 
             case PacketScanResult.UnlockedFreeSeedInShop:
                 reportedPackets.Add(species);
-                GameToast.Show($"{plantName} unlocked! No empty pot right now, so your free seed is waiting in the shop.");
+                ShowScanCard(species, true, "No empty pot right now, so your free seed is waiting in the shop.");
                 return false;
 
             default:
                 // Tracking updates arrive every frame, so explain this only once per packet each session.
                 if (reportedPackets.Add(species))
-                    GameToast.Show($"{plantName} is already unlocked. Get more seeds in the shop.");
+                    ShowScanCard(species, false, "Already unlocked. Buy more seeds in the shop.");
                 return false;
         }
     }
 
-    private static string PlantDisplayName(PlantSpecies species)
+    /// <summary>
+    /// Shows a card about the scanned plant: its name, tagline, scientific name, how to care for the real
+    /// plant, and what happened with the seed. This is the UI for the image-tracked packet.
+    /// </summary>
+    private static void ShowScanCard(PlantSpecies species, bool isNewUnlock, string seedNews)
     {
-        PlantSpeciesData plant = PlantLibrary.Get(species);
-        return plant != null ? plant.DisplayName : species.ToString();
+        ArchiveEntry plant = PlantArchive.Get(species);
+        if (plant == null)
+        {
+            GameToast.Show(seedNews);
+            return;
+        }
+
+        string title = isNewUnlock ? $"{plant.DisplayName} unlocked!" : plant.DisplayName;
+
+        string message = string.Empty;
+        if (!string.IsNullOrWhiteSpace(plant.Tagline))
+            message += $"<b>{plant.Tagline}</b>\n";
+        if (!string.IsNullOrWhiteSpace(plant.ScientificName))
+            message += $"<size=85%>{plant.ScientificNameItalic}</size>\n";
+        if (!string.IsNullOrWhiteSpace(plant.Sunlight))
+            message += $"<size=85%>Sun: {plant.Sunlight}</size>\n";
+        if (!string.IsNullOrWhiteSpace(plant.Watering))
+            message += $"<size=85%>Water: {plant.Watering}</size>\n";
+        message += seedNews;
+
+        GamePopup.Show(title, message, "Let's grow!", null);
     }
 
     /// <summary>

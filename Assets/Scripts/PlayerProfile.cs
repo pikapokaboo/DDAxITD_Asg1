@@ -57,6 +57,10 @@ public class PlayerProfile : MonoBehaviour
     public static event Action<PlantSpecies> SeedUnlocked;
     /// <summary>Called when the first sign-in of the day gives coins, so a pop-up can show the streak.</summary>
     public static event Action<DailyReward> DailyRewardClaimed;
+    /// <summary>Called when a plant is grown to full size for the first time, opening its Archive page.</summary>
+    public static event Action<PlantSpecies> ArchivePageUnlocked;
+    /// <summary>Called once, when the last Archive page opens: the player has reached the game's goal.</summary>
+    public static event Action ArchiveCompleted;
 
     /// <summary>
     /// The profile if one already exists, without creating one. Use this while the app is closing,
@@ -557,6 +561,8 @@ public class PlayerProfile : MonoBehaviour
     /// </summary>
     public HarvestedProduce RecordHarvest(PlantSpecies species, bool hadCarefulCare)
     {
+        // Checked before counting this harvest: the first full grow of a plant opens its Archive page.
+        bool isFirstFullGrow = data.fullyGrown.Get(species) == 0;
         data.fullyGrown.Add(species, 1);
 
         HarvestedProduce produce = HarvestRoller.Roll(species, hadCarefulCare, IsPityDue());
@@ -569,9 +575,35 @@ public class PlayerProfile : MonoBehaviour
         Debug.Log($"Harvested and sold {produce.yield} {produce.quality} {produce.species} " +
                   $"({produce.weightGrams} g, size x{produce.sizeMultiplier}) for {produce.sellValue} coins.", this);
 
+        // The harvest result is announced first, then any Archive news, so pop-ups appear in that order.
         HarvestRolled?.Invoke(produce);
+        if (isFirstFullGrow)
+            UnlockArchivePage(species);
+
         return produce;
     }
+
+    /// <summary>
+    /// Announces a newly opened Archive page and, if it was the last one, marks the Archive as completed.
+    /// Completing it is the game's goal, so the time is saved for the website.
+    /// </summary>
+    private void UnlockArchivePage(PlantSpecies species)
+    {
+        Debug.Log($"Archive page unlocked: {species} ({PlantArchive.ProgressText}).", this);
+        ArchivePageUnlocked?.Invoke(species);
+
+        bool alreadyCompleted = data.archiveCompletedAtUnixMs > 0;
+        if (alreadyCompleted || !PlantArchive.IsComplete)
+            return;
+
+        data.archiveCompletedAtUnixMs = GameClock.UnixTimeMilliseconds;
+        MarkChanged();
+        Debug.Log("Archive complete: every plant has been grown. The game's goal is reached!", this);
+        ArchiveCompleted?.Invoke();
+    }
+
+    /// <summary>True once the player has completed the Archive (grown every plant once).</summary>
+    public bool HasCompletedArchive => data.archiveCompletedAtUnixMs > 0;
 
     /// <summary>
     /// The pity counter: after a set number of harvests in a row without a rare result,

@@ -21,6 +21,15 @@ MonoBehaviour:
   - "Birds cannot feel the heat of capsaicin, so they eat chilies and spread the seeds."
   - "Most of the heat is in the pale inner ribs that hold the seeds, not the seeds themselves."
   - "Chilies contain more vitamin C than oranges by weight."
+  scientificName: Capsicum annuum
+  tagline: Small plant, big heat
+  origin: Mexico and Central America
+  plantType: Bushy fruiting plant
+  careDifficulty: 0
+  sunlight: "Full sun: 6 to 8 hours of direct light a day"
+  watering: When the top 2 to 3 cm of soil feels dry
+  realGrowTime: About 3 to 4 months from seed to first chilies
+  usefulPart: The fruit (pods), eaten fresh, dried or ground into powder
   stage1Prefab: {fileID: 7763376801352818687, guid: 0afa90e8e5f3b6a41a86de1cdb375d51, type: 3}
   stage2Prefab: {fileID: 7519787643586528923, guid: b0fc21fca0c19d74481c8e0ce0292648, type: 3}
   stage3Prefab: {fileID: 8765611879716504147, guid: 49521309f4c8d8942be49e8c22962400, type: 3}

@@ -1,13 +1,16 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 
 /// <summary>
-/// A pop-up card with a title, a message and an OK button, used for moments worth stopping for, such as a
-/// harvest result or the daily reward. It pops in with a small bounce. If another pop-up is asked for while
-/// one is open, it waits and appears after OK is pressed.
-/// Any script can call GamePopup.Show("Title", "Message"). The OK button calls Close.
+/// A pop-up card with a title, a message and one button, used for moments worth stopping for, such as a
+/// harvest result, the daily reward or finishing the game. It pops in with a small bounce. If another
+/// pop-up is asked for while one is open, it waits and appears after the button is pressed.
+/// Any script can call GamePopup.Show("Title", "Message"). To change the button's words or do something
+/// when it is pressed (for example open another scene), use the longer Show with buttonText and onClosed.
+/// The button calls Close.
 /// </summary>
 public class GamePopup : MonoBehaviour
 {
@@ -18,14 +21,29 @@ public class GamePopup : MonoBehaviour
     [SerializeField] private RectTransform card;
     [SerializeField] private TMP_Text titleText;
     [SerializeField] private TMP_Text messageText;
+    [Tooltip("The text on the button. Optional: without it the button always keeps its own text.")]
+    [SerializeField] private TMP_Text buttonText;
 
     [Header("Animation")]
     [Tooltip("Seconds the bounce-in takes.")]
     [SerializeField, Min(0.01f)] private float popSeconds = 0.25f;
 
+    // The words the button shows when a pop-up does not ask for different ones.
+    private const string DefaultButtonText = "OK";
+
+    // Everything one pop-up needs, kept together while it waits its turn.
+    private class PopupRequest
+    {
+        public string title;
+        public string message;
+        public string buttonText;
+        public Action onClosed;
+    }
+
     private static GamePopup current;
 
-    private readonly Queue<KeyValuePair<string, string>> waitingPopups = new Queue<KeyValuePair<string, string>>();
+    private readonly Queue<PopupRequest> waitingPopups = new Queue<PopupRequest>();
+    private PopupRequest showing;
 
     /// <summary>True while a pop-up is on screen.</summary>
     public bool IsOpen => popupRoot != null && popupRoot.activeSelf;
@@ -33,13 +51,30 @@ public class GamePopup : MonoBehaviour
     /// <summary>Shows a pop-up in the current scene, or writes it to the Console if the scene has none.</summary>
     public static void Show(string title, string message)
     {
+        Show(title, message, DefaultButtonText, null);
+    }
+
+    /// <summary>
+    /// Shows a pop-up whose button has its own words, and runs onClosed when the button is pressed.
+    /// If the scene has no pop-up, onClosed runs straight away so the game never gets stuck.
+    /// </summary>
+    public static void Show(string title, string message, string buttonText, Action onClosed)
+    {
         if (current == null)
         {
             Debug.Log($"Pop-up: {title} - {message}");
+            onClosed?.Invoke();
             return;
         }
 
-        current.waitingPopups.Enqueue(new KeyValuePair<string, string>(title, message));
+        current.waitingPopups.Enqueue(new PopupRequest
+        {
+            title = title,
+            message = message,
+            buttonText = string.IsNullOrEmpty(buttonText) ? DefaultButtonText : buttonText,
+            onClosed = onClosed
+        });
+
         if (!current.IsOpen)
             current.ShowNext();
     }
@@ -57,11 +92,18 @@ public class GamePopup : MonoBehaviour
             current = null;
     }
 
-    /// <summary>Called by the OK button. Closes this pop-up and opens the next waiting one, if any.</summary>
+    /// <summary>Called by the button. Closes this pop-up, runs its action, and opens the next waiting one.</summary>
     public void Close()
     {
         popupRoot.SetActive(false);
-        ShowNext();
+
+        PopupRequest closed = showing;
+        showing = null;
+        closed?.onClosed?.Invoke();
+
+        // The action may have opened another scene, which destroys this pop-up.
+        if (this != null)
+            ShowNext();
     }
 
     private void ShowNext()
@@ -69,9 +111,12 @@ public class GamePopup : MonoBehaviour
         if (waitingPopups.Count == 0)
             return;
 
-        KeyValuePair<string, string> next = waitingPopups.Dequeue();
-        titleText.text = next.Key;
-        messageText.text = next.Value;
+        showing = waitingPopups.Dequeue();
+        titleText.text = showing.title;
+        messageText.text = showing.message;
+        if (buttonText != null)
+            buttonText.text = showing.buttonText;
+
         popupRoot.SetActive(true);
         StopAllCoroutines();
         StartCoroutine(PopIn());

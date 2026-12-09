@@ -21,6 +21,15 @@ MonoBehaviour:
   - "Botanically, a banana is a berry."
   - "Bananas grow in bunches called hands, and a whole stalk can hold over 100 bananas."
   - "Banana leaves are used as plates and food wrappers across Southeast Asia."
+  scientificName: Musa acuminata
+  tagline: The giant herb that thinks it is a tree
+  origin: Southeast Asia and Papua New Guinea
+  plantType: Giant herb
+  careDifficulty: 1
+  sunlight: "Full sun: at least 6 hours of direct light a day"
+  watering: Keep the soil moist; water deeply 2 to 3 times a week in hot weather
+  realGrowTime: About 9 to 12 months before the first bunch
+  usefulPart: The fruit, plus the large leaves used as plates and food wrappers
   stage1Prefab: {fileID: 8087443924138113188, guid: aa0d3fbc4c541194fb4d0ea666e3c93d, type: 3}
   stage2Prefab: {fileID: 8533060289605056483, guid: 840dea794f469a345a5005a200713789, type: 3}
   stage3Prefab: {fileID: 3887815797435108462, guid: 2822c99eb457b454d9d309c3272969e9, type: 3}

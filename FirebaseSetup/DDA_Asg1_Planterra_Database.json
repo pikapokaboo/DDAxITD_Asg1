@@ -18,6 +18,7 @@
         "Chili": { "id": "h-chili-03", "species": "Chili", "quality": "Good", "yield": 14, "sizeMultiplier": 1.05, "weightGrams": 220, "carefulCareBonus": false, "pityBonus": false, "wasPersonalBest": true, "sellValue": 84, "harvestedAtUnixMs": 1796601600000 }
       },
       "biggestHarvest": { "id": "h-banana-01", "species": "Banana", "quality": "Great", "yield": 7, "sizeMultiplier": 1.21, "weightGrams": 1016, "carefulCareBonus": true, "pityBonus": false, "wasPersonalBest": true, "sellValue": 175, "harvestedAtUnixMs": 1796688000000 },
+      "archiveCompletedAtUnixMs": 0,
       "harvestsSinceRare": 1,
       "lastDailyRewardDate": "2026-12-09",
       "dailyStreak": 3,
@@ -42,6 +43,7 @@
         "Chili": { "id": "", "species": "", "quality": "", "yield": 0, "sizeMultiplier": 0, "weightGrams": 0, "carefulCareBonus": false, "pityBonus": false, "wasPersonalBest": false, "sellValue": 0, "harvestedAtUnixMs": 0 }
       },
       "biggestHarvest": { "id": "", "species": "", "quality": "", "yield": 0, "sizeMultiplier": 0, "weightGrams": 0, "carefulCareBonus": false, "pityBonus": false, "wasPersonalBest": false, "sellValue": 0, "harvestedAtUnixMs": 0 },
+      "archiveCompletedAtUnixMs": 0,
       "harvestsSinceRare": 0,
       "lastDailyRewardDate": "2026-12-09",
       "dailyStreak": 1,

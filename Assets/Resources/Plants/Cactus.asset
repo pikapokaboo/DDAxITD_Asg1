@@ -21,6 +21,15 @@ MonoBehaviour:
   - "Some cacti can live for over 100 years."
   - "A saguaro cactus usually grows its first arm only after 50 to 75 years."
   - "Prickly pear cactus fruit and pads are eaten in many countries."
+  scientificName: Cactaceae (cactus family)
+  tagline: A water tank with spines
+  origin: North and South America
+  plantType: Succulent
+  careDifficulty: 0
+  sunlight: "Bright light: the sunniest windowsill you have"
+  watering: Only when the soil is completely dry, about every 2 to 4 weeks
+  realGrowTime: Slow; many take 3 to 5 years before they first flower
+  usefulPart: Prickly pear cactus fruit and pads are eaten in many countries
   stage1Prefab: {fileID: 78604513210114458, guid: 1155a5402106f9641916130bcc9a192b, type: 3}
   stage2Prefab: {fileID: 5387458183816178713, guid: 5e868486cbf244f43892bf9615f16488, type: 3}
   stage3Prefab: {fileID: 1629280382978550205, guid: 819f346eb76d87c499cde916d413b6b3, type: 3}

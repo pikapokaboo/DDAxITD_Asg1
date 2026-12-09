@@ -1,2 +1,156 @@
-# DDAxITD_Asg1
+# Planterra
 
+An AR mobile garden game made in Unity for the NP ITD x DDA Assignment 1.
+
+Planterra promotes a real seed store. Players scan the image on a real seed packet to unlock that plant, then grow it in AR in their own room: plant the seed in a pot, water it, speed it up with fertiliser, and harvest it for coins. Each plant they fully grow opens its page in the **Archive**, which teaches them how to grow the real plant at home.
+
+| | |
+| --- | --- |
+| **Team** | _Name (Student ID)_, _Name (Student ID)_ |
+| **Platform** | Android / iOS (AR Foundation), tested in the Unity Editor with XR Simulation |
+| **Unity** | Unity 6 (6000.3.13f1), AR Foundation 6.5, XR Interaction Toolkit 3.5 |
+| **Backend** | Firebase Authentication + Realtime Database |
+| **Website** | _link to the deployed website_ |
+
+---
+
+## Goal of the game
+
+**Complete the Archive: grow every plant (Chili, Banana and Cactus) to full size once.**
+
+- The progress bar on the main menu and in the garden shows how far the player is, for example **Archive 1/3**.
+- Each first full grow shows a **"New Archive page!"** pop-up.
+- Growing the last plant shows **"Archive complete!"**, which tells the player they have finished. Its button takes them back to the **Main Menu**. The completion time is saved to Firebase (`archiveCompletedAtUnixMs`), and the main menu then shows **Archive complete!**
+- Players can keep gardening afterwards to chase bigger harvests on the leaderboard.
+
+---
+
+## Game flow
+
+```
+ Login ──(new player)──► Sign Up
+   │                        │
+   └──────────┬─────────────┘
+              ▼
+          Main Menu ───────────► Website (Page button)
+   (coins, Archive progress,
+    sign out, daily reward)
+      │        │        │
+      ▼        ▼        ▼
+    Plant     Shop    Archive
+  (AR garden) │       (plant pages,
+      ▲       │        unlock by growing)
+      └───────┘
+   buying a seed opens the garden
+   with the seed in front of the camera
+
+ In the AR garden:
+   scan seed packet ─► plant unlocks + free seed ─► drop seed into pot
+        ─► water (needed to live) + fertiliser (optional, grows 2x faster)
+        ─► stage 1 ─► stage 2 ─► fully grown ─► tap to harvest
+        ─► random quality / size / yield, sold automatically for coins
+        ─► first full grow of a plant opens its Archive page
+        ─► all pages open ─► "Archive complete!" ─► back to Main Menu
+```
+
+### Wireframes
+
+_Add the screenshots or wireframes of each screen here:_
+
+| Login / Sign Up | Main Menu | AR Garden | Shop | Archive |
+| --- | --- | --- | --- | --- |
+| _image_ | _image_ | _image_ | _image_ | _image_ |
+
+---
+
+## How to play
+
+1. **Sign up or log in.** Each account keeps its own coins, plants and records in Firebase.
+2. **Scan a seed packet** (Chili, Banana or Cactus image) in the garden. The plant unlocks and a card shows facts about the real plant. If an empty pot is ready, a free seed appears on the packet; otherwise the free seed waits in the shop.
+3. **Place a pot** with the pot button, then drag the seed into it.
+4. **Water** with the watering can before the plant dries out. A plant left without water dies.
+5. **Fertilise** (optional, bought in the shop) to make the plant grow twice as fast for a while.
+6. **Harvest** the fully grown plant. Quality, size and yield are random; the harvest is sold for coins straight away. Never letting the plant run dry gives a lucky second roll.
+7. **Shop:** buy more seeds (only for unlocked plants, and only if a pot is free), fertiliser and extra pots (up to 5).
+8. Grow every plant once to **complete the Archive**.
+
+Plants keep growing while the app is closed, and the phone sends a reminder before a plant needs water.
+
+---
+
+## Feature checklist
+
+### Must-haves
+
+| Requirement | Where it is in Planterra |
+| --- | --- |
+| Works in the Unity Editor | Runs with XR Simulation. Start Play from the **Login** scene. |
+| Clear start | Login → Main Menu |
+| Clear end | "Archive complete!" pop-up with a **Main Menu** button (`RewardPopups.cs`); the main menu then shows "Archive complete!" |
+| Image tracking | Seed packet images unlock plants (`ImageTracker.cs`) |
+| Image-tracked objects interactable through UI | Scanning shows a plant card (pop-up) and spawns a seed that is dragged into a pot |
+| Objective, progress indicator, feedback | Archive goal, **Archive x/3** progress bar (`ArchiveProgressBar.cs`), pop-ups, toasts, sounds |
+| Non-primitive, textured models | Pots, plants (3 stages + dead versions each), watering can, fertiliser, seed packet |
+| Firebase Realtime Database | `users/`, `gardens/`, `admins/` (see below) |
+| Firebase Auth | Sign up, log in, sign out, all linked to the database |
+| Database JSON export | `FirebaseSetup/DDA_Asg1_Planterra_Database.json` |
+
+### Additional features
+
+| Feature | Details |
+| --- | --- |
+| Plane detection | Pots and seeds rest on detected floors (`ARFloorFinder.cs`) |
+| AR objects interacting | Seed → pot, watering can → plant, fertiliser → plant |
+| Audio | Pouring, level up, pop, cha-ching (coins), ding (purchase), blip (every button) |
+| Feedback | Harvest, daily reward and Archive pop-ups; toasts for short messages; growth timers above plants |
+| Mobile screen handling | All screens scale from a 384×856 design to any phone size; portrait only |
+| Database rules and indexes | `FirebaseSetup/database.rules.json`: players can only write their own data, every field is validated, values that should only grow cannot go down, indexes for leaderboards |
+| Handling auth issues | Every Firebase Auth error is turned into a plain message (`FirebaseLoginUI.cs`) |
+| User-friendly errors | Shop pop-ups explain why something cannot be bought (not enough coins, no free pot, locked, full) |
+| Database / auth fallback | The garden is also saved on the phone; the newer of the phone and cloud copy is used |
+| Web + Unity + Firebase | The website reads the same database as the game, for example the biggest-harvest leaderboard. _Team: list what your website shows._ |
+| Admin accounts | Team accounts listed under `admins/` get unlimited items and a **Speed Up** button (x60) for demos |
+
+---
+
+## Firebase
+
+| Path | Holds |
+| --- | --- |
+| `users/{uid}` | Coins, seeds, fertiliser, pots, unlocked plants, plants grown and killed, personal bests, biggest harvest, daily streak, Archive completion time |
+| `gardens/{uid}` | The plants currently in pots, so a garden follows the player to another phone |
+| `admins/{uid}` | `true` for team accounts |
+
+Rules, admin setup, sample data and the leaderboard query are explained in [FirebaseSetup/README.md](FirebaseSetup/README.md). Login screen setup is in [FIREBASE_LOGIN_SETUP.md](FIREBASE_LOGIN_SETUP.md).
+
+---
+
+## Running the project
+
+1. Open the project in Unity 6000.3.13f1 and add the Firebase config files (`google-services.json` / `GoogleService-Info.plist`).
+2. Open **Assets/Scenes/Login.unity** and press Play. The Editor uses XR Simulation, so seed packets can be scanned in the simulated room.
+3. To build: switch to Android or iOS, keep the scene order in Build Settings (Login, Signup, MainMenu, GameScene, Shop, Archive) and build.
+
+**Demo tip:** sign in with an admin account and turn on **Speed Up** in the garden. One real second then counts as one in-game minute, so a full grow takes about 2 minutes (Chili), 6 minutes (Banana) and 12 minutes (Cactus). With three pots all plants can grow at once to show the Archive being completed.
+
+---
+
+## Credits
+
+### Assets
+
+Sound effects and other third-party assets are listed in [Assets/Credits.txt](Assets/Credits.txt). The AR set-up starts from Unity's AR Mobile template (XR Interaction Toolkit AR Starter Assets).
+
+### Use of generative AI
+
+As required by the assignment brief, we declare that parts of the code were written with **Claude (Anthropic)**, an AI coding assistant, and then reviewed, tested and adjusted by the team.
+
+Scripts written with Claude:
+`AdminSpeedUpButton`, `ArchiveProgressBar`, `ARSessionRestarter`, `ButtonSounds`, `GamePopup`, `GameToast`, `GardenPots`, `PlantArchive`, `PlayerStatLabel`, `RewardPopups`, `SceneLoader`, `SeedDeliverySpawner`, `ShopBuyButton`, `ShopPopup`, `SignOutButton`.
+
+Scripts changed with Claude's help:
+`BasePotSeedPlanter`, `GameShop`, `GameSounds`, `GardenManager`, `ImageTracker`, `PlantGrowth`, `PlantSeed`, `PlantSpeciesData`, `PlayerDataSettings`, `PlayerProfile`, `PlayerProfileData`, `SpawnObject`, plus the Firebase rules (`database.rules.json`) and the set-up guides.
+
+_Team: check this list against your own records and add any other files that used AI help._
+
+The plant facts in the Archive (Assets/Resources/Plants) were drafted with AI help and checked by the team.
