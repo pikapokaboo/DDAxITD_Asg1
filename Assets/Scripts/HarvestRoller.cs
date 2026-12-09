@@ -5,18 +5,27 @@ using Random = UnityEngine.Random;
 /// <summary>
 /// The harvest "gacha": when a fully grown plant is harvested, this rolls a random quality,
 /// size and number of items, then works out how many coins the produce sells for.
-/// The chances and prices come from the PlayerDataSettings asset.
+/// The odds come from the PlayerDataSettings asset; prices and harvest sizes come from
+/// each plant's asset in Assets/Resources/Plants.
 /// </summary>
 public static class HarvestRoller
 {
     /// <summary>
     /// Rolls a new harvest for one plant.
-    /// hadCarefulCare is true when the plant never ran out of water, which can give a luckier roll.
+    /// hadCarefulCare: the plant never ran out of water, so it rolls quality twice and keeps the better.
+    /// pityGuaranteed: the player has gone a long time without a rare harvest, so this one is at least
+    /// the pity quality set in PlayerDataSettings.
     /// </summary>
-    public static HarvestedProduce Roll(PlantSpecies species, bool hadCarefulCare)
+    public static HarvestedProduce Roll(PlantSpecies species, bool hadCarefulCare, bool pityGuaranteed)
     {
         PlayerDataSettings settings = PlayerDataSettings.Current;
-        PlayerDataSettings.SpeciesEconomy economy = settings.GetSpecies(species);
+        PlantSpeciesData plant = PlantLibrary.Get(species);
+
+        // Placeholder numbers keep the game running if a plant asset is missing.
+        int minYield = plant != null ? plant.MinYield : 1;
+        int maxYield = plant != null ? plant.MaxYield : 3;
+        int pricePerItem = plant != null ? plant.SellPricePerItem : 5;
+        float gramsPerItem = plant != null ? plant.GramsPerItem : 100f;
 
         bool rollsTwice = hadCarefulCare && settings.CarefulCareRollsTwice;
         PlayerDataSettings.QualityTier tier = RollQuality(settings.QualityTiers);
@@ -28,11 +37,18 @@ public static class HarvestRoller
                 tier = secondTier;
         }
 
+        bool pityUsed = false;
+        if (pityGuaranteed && tier.quality < settings.PityQuality)
+        {
+            tier = FindTier(settings.QualityTiers, settings.PityQuality);
+            pityUsed = true;
+        }
+
         // Random.Range with whole numbers never returns the maximum, so add 1 to include it.
-        int yield = Random.Range(economy.minYield, Mathf.Max(economy.minYield, economy.maxYield) + 1);
+        int yield = Random.Range(minYield, maxYield + 1);
         float size = RollSize(settings.MinSize, settings.MaxSize);
 
-        float value = economy.sellPricePerItem * yield * size * tier.priceMultiplier;
+        float value = pricePerItem * yield * size * tier.priceMultiplier;
 
         return new HarvestedProduce
         {
@@ -41,11 +57,12 @@ public static class HarvestRoller
             quality = tier.quality.ToString(),
             yield = yield,
             sizeMultiplier = (float)Math.Round(size, 2),
-            weightGrams = Mathf.RoundToInt(economy.gramsPerItem * yield * size),
+            weightGrams = Mathf.RoundToInt(gramsPerItem * yield * size),
             carefulCareBonus = rollsTwice,
+            pityBonus = pityUsed,
             // Every harvest is worth at least 1 coin.
             sellValue = Mathf.Max(1, Mathf.RoundToInt(value)),
-            harvestedAtUnixMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+            harvestedAtUnixMs = GameClock.UnixTimeMilliseconds
         };
     }
 
@@ -69,6 +86,22 @@ public static class HarvestRoller
         }
 
         return tiers[tiers.Length - 1];
+    }
+
+    /// <summary>Finds the settings for one quality, so its price multiplier can be used.</summary>
+    private static PlayerDataSettings.QualityTier FindTier(PlayerDataSettings.QualityTier[] tiers, ProduceQuality quality)
+    {
+        if (tiers != null)
+        {
+            foreach (PlayerDataSettings.QualityTier tier in tiers)
+            {
+                if (tier.quality == quality)
+                    return tier;
+            }
+        }
+
+        Debug.LogWarning($"{quality} is missing from the quality tiers in PlayerDataSettings.");
+        return new PlayerDataSettings.QualityTier(quality, 0f, 1f);
     }
 
     /// <summary>

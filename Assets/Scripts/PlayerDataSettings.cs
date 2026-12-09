@@ -2,44 +2,17 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// One place for player-account and economy settings: the Firebase database address, what new
-/// accounts start with, shop prices, and the odds of the random harvest roll.
+/// One place for game-wide account and economy settings: the Firebase database address, what new
+/// accounts start with, the fertiliser price, the odds of the random harvest roll, the pity counter
+/// and daily rewards. Each plant's own prices are on its asset in Assets/Resources/Plants.
 /// The settings live in the "PlayerDataSettings" asset inside Assets/Resources, so any script can
-/// read them without a scene reference. Select that asset to change prices or odds.
+/// read them without a scene reference. Select that asset to change them.
 /// </summary>
 [CreateAssetMenu(fileName = "PlayerDataSettings", menuName = "Garden/Player Data Settings")]
 public class PlayerDataSettings : ScriptableObject
 {
     // Resources.Load finds the asset by this name inside any "Resources" folder.
     private const string ResourcePath = "PlayerDataSettings";
-
-    /// <summary>Shop and harvest numbers for one plant species.</summary>
-    [Serializable]
-    public struct SpeciesEconomy
-    {
-        public PlantSpecies species;
-        [Tooltip("Coins to buy one seed in the shop.")]
-        [Min(0)] public int seedPrice;
-        [Tooltip("Coins the shop pays for one average, Common-quality item, such as one banana.")]
-        [Min(0)] public int sellPricePerItem;
-        [Tooltip("Fewest items one harvest can give.")]
-        [Min(1)] public int minYield;
-        [Tooltip("Most items one harvest can give.")]
-        [Min(1)] public int maxYield;
-        [Tooltip("Weight of one average item in grams. Only used to show the harvest's weight.")]
-        [Min(1f)] public float gramsPerItem;
-
-        public SpeciesEconomy(PlantSpecies species, int seedPrice, int sellPricePerItem,
-            int minYield, int maxYield, float gramsPerItem)
-        {
-            this.species = species;
-            this.seedPrice = seedPrice;
-            this.sellPricePerItem = sellPricePerItem;
-            this.minYield = minYield;
-            this.maxYield = maxYield;
-            this.gramsPerItem = gramsPerItem;
-        }
-    }
 
     /// <summary>How likely one quality is, and how much it multiplies the sell price.</summary>
     [Serializable]
@@ -72,15 +45,8 @@ public class PlayerDataSettings : ScriptableObject
     [SerializeField, Min(0)] private int startingFertiliser = 1;
 
     [Header("Shop")]
-    [Tooltip("Coins to buy one fertiliser.")]
+    [Tooltip("Coins to buy one fertiliser. Seed prices are on each plant's asset.")]
     [SerializeField, Min(0)] private int fertiliserPrice = 20;
-    [Tooltip("Seed prices, sell prices and harvest sizes for each plant.")]
-    [SerializeField] private SpeciesEconomy[] speciesEconomy =
-    {
-        new SpeciesEconomy(PlantSpecies.Banana, 40, 10, 4, 9, 120f),
-        new SpeciesEconomy(PlantSpecies.Cactus, 60, 45, 1, 3, 150f),
-        new SpeciesEconomy(PlantSpecies.Chili, 25, 4, 6, 20, 15f)
-    };
 
     [Header("Harvest roll")]
     [Tooltip("The quality tiers a harvest can roll, with their chances and price multipliers.")]
@@ -99,6 +65,23 @@ public class PlayerDataSettings : ScriptableObject
     [Tooltip("Reward good care: a plant that never ran out of water rolls quality twice and keeps the better one.")]
     [SerializeField] private bool carefulCareRollsTwice = true;
 
+    [Header("Pity counter")]
+    [Tooltip("After this many harvests in a row below the rare quality, the next one is guaranteed " +
+             "to be at least that quality. 0 turns the pity counter off.")]
+    [SerializeField, Min(0)] private int pityAfterHarvests = 8;
+    [Tooltip("The quality the pity counter guarantees, and the lowest quality that resets the counter.")]
+    [SerializeField] private ProduceQuality pityQuality = ProduceQuality.Great;
+
+    [Header("Daily reward")]
+    [Tooltip("Coins for signing in on a new day, on the first day of a streak.")]
+    [SerializeField, Min(0)] private int dailyRewardCoins = 10;
+    [Tooltip("Extra coins for each day in a row the player signs in.")]
+    [SerializeField, Min(0)] private int dailyRewardBonusPerStreakDay = 5;
+    [Tooltip("The streak bonus stops growing after this many days in a row.")]
+    [SerializeField, Min(1)] private int dailyRewardMaxStreakDays = 7;
+    [Tooltip("Hours ahead of UTC for the time zone where a new day starts. Singapore is 8.")]
+    [SerializeField, Range(-12, 14)] private int dailyResetUtcOffsetHours = 8;
+
     [Header("Testing")]
     [Tooltip("When nobody is signed in (for example pressing Play on the game scene directly), " +
              "seeds and fertiliser are free and unlimited so the game can be tested. Nothing is saved online.")]
@@ -115,6 +98,12 @@ public class PlayerDataSettings : ScriptableObject
     public float MinSize => Mathf.Min(minSize, maxSize);
     public float MaxSize => Mathf.Max(minSize, maxSize);
     public bool CarefulCareRollsTwice => carefulCareRollsTwice;
+    public int PityAfterHarvests => pityAfterHarvests;
+    public ProduceQuality PityQuality => pityQuality;
+    public int DailyRewardCoins => dailyRewardCoins;
+    public int DailyRewardBonusPerStreakDay => dailyRewardBonusPerStreakDay;
+    public int DailyRewardMaxStreakDays => dailyRewardMaxStreakDays;
+    public int DailyResetUtcOffsetHours => dailyResetUtcOffsetHours;
     public bool UnlimitedItemsWhenSignedOut => unlimitedItemsWhenSignedOut;
 
     /// <summary>The settings asset, or built-in defaults if it is missing.</summary>
@@ -130,7 +119,7 @@ public class PlayerDataSettings : ScriptableObject
                 if (!hasWarnedMissingSettings)
                 {
                     Debug.LogWarning("No PlayerDataSettings asset was found in a Resources folder, so the " +
-                                     "default prices are used. Create one with Assets > Create > Garden > Player Data Settings.");
+                                     "default settings are used. Create one with Assets > Create > Garden > Player Data Settings.");
                     hasWarnedMissingSettings = true;
                 }
 
@@ -140,18 +129,5 @@ public class PlayerDataSettings : ScriptableObject
 
             return settings;
         }
-    }
-
-    /// <summary>Returns the shop and harvest numbers for one species.</summary>
-    public SpeciesEconomy GetSpecies(PlantSpecies species)
-    {
-        foreach (SpeciesEconomy entry in speciesEconomy)
-        {
-            if (entry.species == species)
-                return entry;
-        }
-
-        Debug.LogWarning($"{species} is missing from the PlayerDataSettings species list. Using placeholder prices.");
-        return new SpeciesEconomy(species, 50, 5, 1, 5, 100f);
     }
 }

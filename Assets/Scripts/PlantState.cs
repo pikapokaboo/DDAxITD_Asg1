@@ -54,6 +54,8 @@ public class PlantState
 
     // Public fields are what JsonUtility writes into the save file.
     public PlantSpecies species;
+    // The species as text, such as "Banana", for the website. The game reads the species field above.
+    public string speciesName;
     public int stage = 1;
     public float daysIntoStage;
     // 1 = full, 0 = empty.

@@ -50,7 +50,7 @@ public static class PlantNotifications
     {
         Initialise();
 
-        TimeSpan waitTime = fireTimeUtc - DateTime.UtcNow;
+        TimeSpan waitTime = fireTimeUtc - GameClock.UtcNow;
         if (waitTime < TimeSpan.FromSeconds(1))
             waitTime = TimeSpan.FromSeconds(1);
 

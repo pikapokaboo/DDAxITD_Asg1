@@ -95,7 +95,13 @@ public class ImageTracker : MonoBehaviour
             GrabObject grabObject = spawnedPrefab.GetComponent<GrabObject>();
 
             if (grabObject != null && grabObject.isPickedUp)
+            {
+                // Detach a picked-up item from its packet, so moving or losing the packet no
+                // longer moves or hides the item the player is holding.
+                if (spawnedPrefab.transform.parent == trackedImage.transform)
+                    spawnedPrefab.transform.SetParent(null, true);
                 return;
+            }
 
             // A seed packet unlocks its plant for the account on the first scan. The seed only
             // appears while the player owns one, so packets cannot be rescanned for free seeds.
@@ -112,8 +118,7 @@ public class ImageTracker : MonoBehaviour
             }
             else if (trackedImage.trackingState == TrackingState.Tracking)
             {
-                Debug.Log(trackedImage.gameObject.name + " is being tracked.");
-
+                // Only log when the item first appears: tracking updates arrive every frame.
                 if (spawnedPrefab.transform.parent != trackedImage.transform)
                 {
                     Debug.Log("Enabling associated content: " + spawnedPrefab.name);

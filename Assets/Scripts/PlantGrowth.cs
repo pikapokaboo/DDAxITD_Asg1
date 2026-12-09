@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 /// <summary>
 /// Shows one planted pot in the world and keeps it matched to its PlantState.
@@ -27,6 +26,9 @@ public class PlantGrowth : MonoBehaviour
     private const float WiltLeanDegrees = 12f;
     private static readonly Vector3 WiltSquash = new Vector3(1.1f, 0.7f, 1.1f);
 
+    // Seconds between label text updates.
+    private const float LabelRefreshInterval = 0.25f;
+
     private static readonly Color NormalLabelColour = Color.white;
     private static readonly Color WarningLabelColour = new Color(1f, 0.45f, 0.4f);
 
@@ -38,6 +40,7 @@ public class PlantGrowth : MonoBehaviour
     private bool showsDeadModel;
     private bool isChangingModel;
     private TextMesh label;
+    private float nextLabelRefreshTime;
     private Camera mainCamera;
 
     /// <summary>The data this plant object displays.</summary>
@@ -77,7 +80,14 @@ public class PlantGrowth : MonoBehaviour
             return;
         }
 
-        UpdateLabel();
+        // The countdown shows whole seconds, so a few refreshes a second look the same as every
+        // frame but build far fewer strings (which phones must later clean up, causing stutters).
+        if (Time.unscaledTime >= nextLabelRefreshTime)
+        {
+            nextLabelRefreshTime = Time.unscaledTime + LabelRefreshInterval;
+            UpdateLabel();
+        }
+
         HandleTap();
     }
 
@@ -252,7 +262,11 @@ public class PlantGrowth : MonoBehaviour
 
         if (mainCamera == null)
             mainCamera = Camera.main;
-        if (mainCamera == null || !PointerPressedThisFrame(out Vector2 screenPosition))
+        if (mainCamera == null || !PointerInput.PressedThisFrame(out Vector2 screenPosition))
+            return;
+
+        // A tap on a UI button must not also harvest or clear the plant behind it.
+        if (PointerInput.IsOverUI(screenPosition))
             return;
 
         // Plant models may not have colliders, so check their visible bounds instead.
@@ -296,26 +310,6 @@ public class PlantGrowth : MonoBehaviour
                 return true;
         }
 
-        return false;
-    }
-
-    /// <summary>Reads a new touch or mouse press without starting a drag.</summary>
-    private static bool PointerPressedThisFrame(out Vector2 screenPosition)
-    {
-        if (Touchscreen.current != null
-            && Touchscreen.current.primaryTouch.press.wasPressedThisFrame)
-        {
-            screenPosition = Touchscreen.current.primaryTouch.position.ReadValue();
-            return true;
-        }
-
-        if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
-        {
-            screenPosition = Mouse.current.position.ReadValue();
-            return true;
-        }
-
-        screenPosition = default;
         return false;
     }
 
@@ -417,29 +411,38 @@ public class PlantGrowth : MonoBehaviour
     }
 
     /// <summary>
-    /// Finds plant model objects under the pot, without including the pot root, its trigger or the label.
+    /// Finds the top-level plant model objects directly under a pot, leaving out the pot itself,
+    /// its seed trigger and the label. Shared with BasePotSeedPlanter, which animates the first sprout.
     /// </summary>
-    private static VisualRootPose[] FindPlantVisualRoots(Transform stageRoot)
+    public static List<Transform> FindModelRoots(Transform potRoot)
     {
-        List<Transform> visualRoots = new List<Transform>();
-        foreach (Renderer renderer in stageRoot.GetComponentsInChildren<Renderer>(true))
+        List<Transform> modelRoots = new List<Transform>();
+        foreach (Renderer renderer in potRoot.GetComponentsInChildren<Renderer>(true))
         {
-            if (renderer.transform == stageRoot || renderer.GetComponent<TextMesh>() != null)
+            if (renderer.transform == potRoot || renderer.GetComponent<TextMesh>() != null)
                 continue;
 
-            Transform visualRoot = renderer.transform;
-            while (visualRoot.parent != null && visualRoot.parent != stageRoot)
-                visualRoot = visualRoot.parent;
+            // Climb up to the child that sits directly under the pot.
+            Transform modelRoot = renderer.transform;
+            while (modelRoot.parent != null && modelRoot.parent != potRoot)
+                modelRoot = modelRoot.parent;
 
-            if (visualRoot.parent != stageRoot
-                || visualRoot.GetComponentInChildren<PotObjectDetector>(true) != null
-                || visualRoot.GetComponentInChildren<TextMesh>(true) != null
-                || visualRoots.Contains(visualRoot))
+            if (modelRoot.parent != potRoot
+                || modelRoot.GetComponentInChildren<PotObjectDetector>(true) != null
+                || modelRoot.GetComponentInChildren<TextMesh>(true) != null
+                || modelRoots.Contains(modelRoot))
                 continue;
 
-            visualRoots.Add(visualRoot);
+            modelRoots.Add(modelRoot);
         }
 
+        return modelRoots;
+    }
+
+    /// <summary>Records where each plant model starts, so the swap animation can move it from there.</summary>
+    private static VisualRootPose[] FindPlantVisualRoots(Transform stageRoot)
+    {
+        List<Transform> visualRoots = FindModelRoots(stageRoot);
         VisualRootPose[] poses = new VisualRootPose[visualRoots.Count];
         for (int i = 0; i < visualRoots.Count; i++)
             poses[i] = new VisualRootPose(visualRoots[i]);

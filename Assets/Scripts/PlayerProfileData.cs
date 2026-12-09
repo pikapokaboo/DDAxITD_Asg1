@@ -25,6 +25,15 @@ public class PlayerProfileData
     public SpeciesCounts plantsKilledBySpecies = new SpeciesCounts();
     // Plants grown to full size and harvested. One or more also unlocks that plant's archive page.
     public SpeciesCounts fullyGrown = new SpeciesCounts();
+    // The most valuable harvest of each plant so far. A sellValue of 0 means none yet.
+    public SpeciesBests personalBests = new SpeciesBests();
+
+    // ---------- Rewards ----------
+    // Harvests in a row below the pity quality. When it reaches the limit, the next harvest is guaranteed rare.
+    public int harvestsSinceRare;
+    // The last day a daily reward was given, as "yyyy-MM-dd", and how many days in a row.
+    public string lastDailyRewardDate;
+    public int dailyStreak;
 
     // ---------- Inventory ----------
     // Species whose seed packet has been scanned. Only unlocked seeds can be bought in the shop.
@@ -42,6 +51,7 @@ public class PlayerProfileData
     {
         if (plantsKilledBySpecies == null) plantsKilledBySpecies = new SpeciesCounts();
         if (fullyGrown == null) fullyGrown = new SpeciesCounts();
+        if (personalBests == null) personalBests = new SpeciesBests();
         if (unlockedSeeds == null) unlockedSeeds = new SpeciesFlags();
         if (seeds == null) seeds = new SpeciesCounts();
         if (produce == null) produce = new List<HarvestedProduce>();
@@ -117,6 +127,44 @@ public class SpeciesFlags
     }
 }
 
+/// <summary>
+/// One harvest for each species, saved as { "Banana": { ...harvest... }, ... }.
+/// Used for personal bests. An empty harvest (sellValue 0) means that plant has no record yet.
+/// </summary>
+[Serializable]
+public class SpeciesBests
+{
+    public HarvestedProduce Banana;
+    public HarvestedProduce Cactus;
+    public HarvestedProduce Chili;
+
+    /// <summary>Returns the record for a species, or null if there is none yet.</summary>
+    public HarvestedProduce Get(PlantSpecies species)
+    {
+        HarvestedProduce best;
+        switch (species)
+        {
+            case PlantSpecies.Banana: best = Banana; break;
+            case PlantSpecies.Cactus: best = Cactus; break;
+            case PlantSpecies.Chili: best = Chili; break;
+            default: best = null; break;
+        }
+
+        // The save format cannot store "nothing", so an empty record comes back with a value of 0.
+        return best != null && best.sellValue > 0 ? best : null;
+    }
+
+    public void Set(PlantSpecies species, HarvestedProduce harvest)
+    {
+        switch (species)
+        {
+            case PlantSpecies.Banana: Banana = harvest; break;
+            case PlantSpecies.Cactus: Cactus = harvest; break;
+            case PlantSpecies.Chili: Chili = harvest; break;
+        }
+    }
+}
+
 /// <summary>Produce quality, from most common to rarest. The harvest roll picks one.</summary>
 public enum ProduceQuality
 {
@@ -147,6 +195,10 @@ public class HarvestedProduce
     public int weightGrams;
     // True when the plant never ran out of water, which gave it a second quality roll.
     public bool carefulCareBonus;
+    // True when the pity counter raised this harvest to a guaranteed rare quality.
+    public bool pityBonus;
+    // True when this harvest beat the player's previous best for this plant.
+    public bool wasPersonalBest;
     // Coins the shop pays for this harvest.
     public int sellValue;
     public long harvestedAtUnixMs;

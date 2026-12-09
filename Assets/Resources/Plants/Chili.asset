@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75872368bb3e10c995fa0a3faef5f849, type: 3}
+  m_Name: Chili
+  m_EditorClassIdentifier: Assembly-CSharp::PlantSpeciesData
+  species: 2
+  displayName: Chili
+  icon: {fileID: 0}
+  description: "Chili plants make their fruit hot with a chemical called capsaicin, which mammals feel as burning. The heat is measured in Scoville Heat Units. The fruits usually start green and change to red, orange or yellow as they ripen."
+  careTips: "Grow chilies in full sun, with at least six hours of direct light a day. Water when the top of the soil feels dry, and avoid letting the pot sit in water. Pick fruits regularly to encourage the plant to make more."
+  funFacts:
+  - "Birds cannot feel the heat of capsaicin, so they eat chilies and spread the seeds."
+  - "Most of the heat is in the pale inner ribs that hold the seeds, not the seeds themselves."
+  - "Chilies contain more vitamin C than oranges by weight."
+  stage1Prefab: {fileID: 7763376801352818687, guid: 0afa90e8e5f3b6a41a86de1cdb375d51, type: 3}
+  stage2Prefab: {fileID: 7519787643586528923, guid: b0fc21fca0c19d74481c8e0ce0292648, type: 3}
+  stage3Prefab: {fileID: 8765611879716504147, guid: 49521309f4c8d8942be49e8c22962400, type: 3}
+  stage1DeadPrefab: {fileID: 2918652534166288828, guid: 2cdebce63e37f3b4b96d78892fe7b68c, type: 3}
+  stage2DeadPrefab: {fileID: 6808772020285903027, guid: b72fa85a9d01ac54a95bca260109b7f8, type: 3}
+  stage3DeadPrefab: {fileID: 1877668115845036826, guid: 782927c862b3e4341a517d900a5bcfb3, type: 3}
+  stage1To2Days: 56
+  stage2To3Days: 75
+  waterDaysPerRefill: 18
+  fertiliserDaysPerRefill: 32
+  seedPrice: 25
+  sellPricePerItem: 4
+  minYield: 6
+  maxYield: 20
+  gramsPerItem: 15

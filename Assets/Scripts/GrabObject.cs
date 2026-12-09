@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 /// <summary>
 /// Lets the player move this object with a mouse or a finger.
@@ -27,8 +26,12 @@ public class GrabObject : MonoBehaviour
         if (arCamera == null)
             arCamera = Camera.main;
 
-        if (arCamera == null || !TryGetPointer(out Vector2 screenPosition, out bool pressed, out bool justPressed))
+        if (arCamera == null || !PointerInput.TryGetPointer(out Vector2 screenPosition, out bool pressed, out bool justPressed))
+        {
+            // No finger or mouse is down (phones usually have no mouse), so any drag has ended.
+            isDragging = false;
             return;
+        }
 
         if (justPressed)
             TryBeginDrag(screenPosition);
@@ -48,7 +51,14 @@ public class GrabObject : MonoBehaviour
     }
 
     private void TryBeginDrag(Vector2 screenPosition)
-    {   
+    {
+        // A new press starts fresh: only the object under the finger may be dragged.
+        isDragging = false;
+
+        // Pressing a UI button should not also pick up the object behind it.
+        if (PointerInput.IsOverUI(screenPosition))
+            return;
+
         Ray ray = arCamera.ScreenPointToRay(screenPosition);
         if (!Physics.Raycast(ray, out RaycastHit hit, Mathf.Infinity,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
@@ -61,7 +71,6 @@ public class GrabObject : MonoBehaviour
         dragPlane = new Plane(-arCamera.transform.forward, hit.point);
         grabOffset = transform.position - hit.point;
         isDragging = true;
-        
     }
 
     private void Drag(Vector2 screenPosition)
@@ -72,32 +81,4 @@ public class GrabObject : MonoBehaviour
             transform.position = ray.GetPoint(distance) + grabOffset;
     }
 
-    /// <summary>
-    /// Reads either the phone touch or the editor mouse and reports its state.
-    /// </summary>
-    private static bool TryGetPointer(out Vector2 position, out bool pressed, out bool justPressed)
-    {
-        // Touch takes priority on a phone; mouse supports PC testing in the Editor.
-        if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.isPressed)
-        {
-            var touch = Touchscreen.current.primaryTouch;
-            position = touch.position.ReadValue();
-            pressed = true;
-            justPressed = touch.press.wasPressedThisFrame;
-            return true;
-        }
-
-        if (Mouse.current != null)
-        {
-            position = Mouse.current.position.ReadValue();
-            pressed = Mouse.current.leftButton.isPressed;
-            justPressed = Mouse.current.leftButton.wasPressedThisFrame;
-            return true;
-        }
-
-        position = default;
-        pressed = false;
-        justPressed = false;
-        return false;
-    }
 }

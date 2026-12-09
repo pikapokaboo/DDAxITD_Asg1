@@ -13,13 +13,18 @@ public enum ShopResult
 /// <summary>
 /// The in-game shop's rules: buying seeds and fertiliser with coins, and selling harvested produce.
 /// There is no shop screen yet. Its buttons can call these methods directly, for example
-/// GameShop.BuySeeds(PlantSpecies.Chili, 1). Prices come from the PlayerDataSettings asset.
+/// GameShop.BuySeeds(PlantSpecies.Chili, 1). Seed prices come from each plant's asset in
+/// Assets/Resources/Plants; the fertiliser price comes from the PlayerDataSettings asset.
 /// </summary>
 public static class GameShop
 {
     // ---------- Prices ----------
 
-    public static int SeedPrice(PlantSpecies species) => PlayerDataSettings.Current.GetSpecies(species).seedPrice;
+    public static int SeedPrice(PlantSpecies species)
+    {
+        PlantSpeciesData plant = PlantLibrary.Get(species);
+        return plant != null ? plant.SeedPrice : 0;
+    }
 
     public static int FertiliserPrice => PlayerDataSettings.Current.FertiliserPrice;
 
@@ -37,6 +42,9 @@ public static class GameShop
             return ShopResult.InvalidAmount;
         if (!CanBuySeed(species))
             return ShopResult.SeedNotUnlocked;
+        // Without the plant's asset there is no price, so do not sell it for free.
+        if (PlantLibrary.Get(species) == null)
+            return ShopResult.ItemNotFound;
 
         PlayerProfile profile = PlayerProfile.Instance;
         if (!profile.TrySpendCoins(SeedPrice(species) * amount))

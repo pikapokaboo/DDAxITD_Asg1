@@ -5,8 +5,8 @@ using UnityEngine;
 /// <summary>
 /// Replaces the empty base pot with the correct plant when a matching seed enters its trigger.
 /// Add this component to the Base_Pot prefab.
-/// The settings on the Base_Pot prefab are also the single list of plant settings: the
-/// Garden Manager reads stage prefabs, growth times and care times from here.
+/// It holds the game-wide plant settings (game time, death time, fertiliser speed). Each plant's
+/// own models, growth and care times are on its asset in Assets/Resources/Plants.
 /// </summary>
 public class BasePotSeedPlanter : MonoBehaviour
 {
@@ -18,58 +18,11 @@ public class BasePotSeedPlanter : MonoBehaviour
     [Tooltip("Real-time seconds that make up one in-game day.")]
     [SerializeField, Min(0.1f)] private float secondsPerGameDay = 30f;
 
-    [Header("Stage prefabs")]
-    [Tooltip("Visual prefabs used as the plant grows. Each seed type needs its matching stages.")]
-    [SerializeField] private GameObject bananaStage1Prefab;
-    [SerializeField] private GameObject bananaStage2Prefab;
-    [SerializeField] private GameObject bananaStage3Prefab;
-    [SerializeField] private GameObject cactusStage1Prefab;
-    [SerializeField] private GameObject cactusStage2Prefab;
-    [SerializeField] private GameObject cactusStage3Prefab;
-    [SerializeField] private GameObject chiliStage1Prefab;
-    [SerializeField] private GameObject chiliStage2Prefab;
-    [SerializeField] private GameObject chiliStage3Prefab;
-
-    [Header("Dead stage prefabs")]
-    [Tooltip("Shown when a plant dies at that stage. Each live stage needs a matching dead version.")]
-    [SerializeField] private GameObject bananaStage1DeadPrefab;
-    [SerializeField] private GameObject bananaStage2DeadPrefab;
-    [SerializeField] private GameObject bananaStage3DeadPrefab;
-    [SerializeField] private GameObject cactusStage1DeadPrefab;
-    [SerializeField] private GameObject cactusStage2DeadPrefab;
-    [SerializeField] private GameObject cactusStage3DeadPrefab;
-    [SerializeField] private GameObject chiliStage1DeadPrefab;
-    [SerializeField] private GameObject chiliStage2DeadPrefab;
-    [SerializeField] private GameObject chiliStage3DeadPrefab;
-
     [Header("Plant death")]
     [Tooltip("In-game days a plant can go without water before it dies. Uses the same " +
              "game-time setting as growth (at 60 seconds per day, 30 days = 30 real minutes). " +
              "The countdown starts when the water runs out and resets once it is watered.")]
     [SerializeField, Min(0.01f)] private float daysWithoutCareBeforeDeath = 30f;
-
-    [Header("Days from one visual stage to the next")]
-    [Tooltip("Growth time is measured in in-game days, using the game-time setting above.")]
-    [SerializeField, Min(0.01f)] private float bananaStage1To2Days = 120f;
-    [SerializeField, Min(0.01f)] private float bananaStage2To3Days = 240f;
-    [SerializeField, Min(0.01f)] private float cactusStage1To2Days = 365f;
-    [SerializeField, Min(0.01f)] private float cactusStage2To3Days = 365f;
-    [SerializeField, Min(0.01f)] private float chiliStage1To2Days = 56f;
-    [SerializeField, Min(0.01f)] private float chiliStage2To3Days = 75f;
-
-    [Header("Care intervals (game days per refill)")]
-    [Tooltip("How many in-game days a full water reserve lasts. Larger values mean less frequent watering.")]
-    [SerializeField, Min(1f)] private float bananaWaterDaysPerRefill = 28f;
-    [Tooltip("How many in-game days one dose of fertiliser keeps speeding up a banana plant.")]
-    [SerializeField, Min(1f)] private float bananaFertiliserDaysPerRefill = 56f;
-    [Tooltip("Cacti use water more slowly than the other plants.")]
-    [SerializeField, Min(1f)] private float cactusWaterDaysPerRefill = 120f;
-    [Tooltip("How many in-game days one dose of fertiliser keeps speeding up a cactus.")]
-    [SerializeField, Min(1f)] private float cactusFertiliserDaysPerRefill = 90f;
-    [Tooltip("How many in-game days a full water reserve lasts for a chili plant.")]
-    [SerializeField, Min(1f)] private float chiliWaterDaysPerRefill = 18f;
-    [Tooltip("How many in-game days one dose of fertiliser keeps speeding up a chili plant.")]
-    [SerializeField, Min(1f)] private float chiliFertiliserDaysPerRefill = 32f;
 
     [Header("Fertiliser boost")]
     [Tooltip("How much faster a fertilised plant grows. 2 = twice as fast. Fertiliser is optional: " +
@@ -223,29 +176,11 @@ public class BasePotSeedPlanter : MonoBehaviour
     }
 
     /// <summary>
-    /// Finds top-level plant model objects, leaving the pot and trigger alone.
+    /// Finds top-level plant model objects (leaving the pot and trigger alone) and records their start pose.
     /// </summary>
     private static SproutPose[] FindSproutRoots(Transform plantRoot)
     {
-        List<Transform> sproutRoots = new List<Transform>();
-        foreach (Renderer renderer in plantRoot.GetComponentsInChildren<Renderer>(true))
-        {
-            if (renderer.transform == plantRoot || renderer.GetComponent<TextMesh>() != null)
-                continue;
-
-            Transform sproutRoot = renderer.transform;
-            while (sproutRoot.parent != null && sproutRoot.parent != plantRoot)
-                sproutRoot = sproutRoot.parent;
-
-            if (sproutRoot.parent != plantRoot
-                || sproutRoot.GetComponentInChildren<PotObjectDetector>(true) != null
-                || sproutRoot.GetComponentInChildren<TextMesh>(true) != null
-                || sproutRoots.Contains(sproutRoot))
-                continue;
-
-            sproutRoots.Add(sproutRoot);
-        }
-
+        List<Transform> sproutRoots = PlantGrowth.FindModelRoots(plantRoot);
         SproutPose[] poses = new SproutPose[sproutRoots.Count];
         for (int i = 0; i < sproutRoots.Count; i++)
             poses[i] = new SproutPose(sproutRoots[i]);
@@ -254,31 +189,19 @@ public class BasePotSeedPlanter : MonoBehaviour
     }
 
     /// <summary>
-    /// Returns the prefab for a species at a stage (1 to 3), or its dead version.
-    /// Returns null if that slot is empty in the Inspector.
+    /// Returns the model for a species at a stage (1 to 3), or its dead version.
+    /// The models are set on each plant's asset in Assets/Resources/Plants.
     /// </summary>
     public GameObject GetStagePrefab(PlantSpecies species, int stage, bool dead)
     {
-        switch (species)
-        {
-            case PlantSpecies.Banana:
-                return PickStage(stage, dead,
-                    bananaStage1Prefab, bananaStage2Prefab, bananaStage3Prefab,
-                    bananaStage1DeadPrefab, bananaStage2DeadPrefab, bananaStage3DeadPrefab);
-            case PlantSpecies.Cactus:
-                return PickStage(stage, dead,
-                    cactusStage1Prefab, cactusStage2Prefab, cactusStage3Prefab,
-                    cactusStage1DeadPrefab, cactusStage2DeadPrefab, cactusStage3DeadPrefab);
-            case PlantSpecies.Chili:
-                return PickStage(stage, dead,
-                    chiliStage1Prefab, chiliStage2Prefab, chiliStage3Prefab,
-                    chiliStage1DeadPrefab, chiliStage2DeadPrefab, chiliStage3DeadPrefab);
-            default:
-                return null;
-        }
+        PlantSpeciesData plant = PlantLibrary.Get(species);
+        return plant != null ? plant.GetStagePrefab(stage, dead) : null;
     }
 
-    /// <summary>Returns the growth, care and death settings for a species.</summary>
+    /// <summary>
+    /// Combines this pot's game-wide settings (game time, death time, fertiliser speed)
+    /// with the plant's own growth and care times from its asset.
+    /// </summary>
     public PlantCareRules GetCareRules(PlantSpecies species)
     {
         PlantCareRules rules = new PlantCareRules
@@ -289,42 +212,24 @@ public class BasePotSeedPlanter : MonoBehaviour
             deathGraceSeconds = daysWithoutCareBeforeDeath * secondsPerGameDay
         };
 
-        switch (species)
+        PlantSpeciesData plant = PlantLibrary.Get(species);
+        if (plant != null)
         {
-            case PlantSpecies.Banana:
-                rules.stage1To2Days = bananaStage1To2Days;
-                rules.stage2To3Days = bananaStage2To3Days;
-                rules.waterDaysPerRefill = bananaWaterDaysPerRefill;
-                rules.fertiliserDaysPerRefill = bananaFertiliserDaysPerRefill;
-                break;
-            case PlantSpecies.Cactus:
-                rules.stage1To2Days = cactusStage1To2Days;
-                rules.stage2To3Days = cactusStage2To3Days;
-                rules.waterDaysPerRefill = cactusWaterDaysPerRefill;
-                rules.fertiliserDaysPerRefill = cactusFertiliserDaysPerRefill;
-                break;
-            case PlantSpecies.Chili:
-                rules.stage1To2Days = chiliStage1To2Days;
-                rules.stage2To3Days = chiliStage2To3Days;
-                rules.waterDaysPerRefill = chiliWaterDaysPerRefill;
-                rules.fertiliserDaysPerRefill = chiliFertiliserDaysPerRefill;
-                break;
+            rules.stage1To2Days = plant.DaysToFinishStage(1);
+            rules.stage2To3Days = plant.DaysToFinishStage(2);
+            rules.waterDaysPerRefill = plant.WaterDaysPerRefill;
+            rules.fertiliserDaysPerRefill = plant.FertiliserDaysPerRefill;
+        }
+        else
+        {
+            // Safe placeholder numbers so a missing asset cannot divide by zero.
+            rules.stage1To2Days = 60f;
+            rules.stage2To3Days = 60f;
+            rules.waterDaysPerRefill = 28f;
+            rules.fertiliserDaysPerRefill = 28f;
         }
 
         return rules;
-    }
-
-    private static GameObject PickStage(int stage, bool dead,
-        GameObject stage1, GameObject stage2, GameObject stage3,
-        GameObject deadStage1, GameObject deadStage2, GameObject deadStage3)
-    {
-        if (stage == 1)
-            return dead ? deadStage1 : stage1;
-        if (stage == 2)
-            return dead ? deadStage2 : stage2;
-        if (stage == 3)
-            return dead ? deadStage3 : stage3;
-        return null;
     }
 
     /// <summary>Stores a plant model's original position and scale during its sprout.</summary>
