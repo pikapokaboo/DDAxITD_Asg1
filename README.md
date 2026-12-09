@@ -12,7 +12,8 @@ Planterra promotes a real seed store. Players scan the image on a real seed pack
 | **Unity** | Unity 6 (6000.3.13f1), AR Foundation 6.5, XR Interaction Toolkit 3.5 |
 | **Backend** | Firebase Authentication + Realtime Database |
 | **Website** | _link to the deployed website_ |
-| **Demo video** | [Videos/DDA_Asg1_Plantera_Video.mp4](Videos/DDA_Asg1_Plantera_Video.mp4) |
+| **Website code** | _link to the website's GitHub repository_ |
+| **Demo video** | [Videos/DDA_Asg1_Planterra_Video.mp4](Videos/DDA_Asg1_Planterra_Video.mp4) |
 
 ---
 
@@ -78,6 +79,14 @@ Planterra promotes a real seed store. Players scan the image on a real seed pack
 8. Grow every plant once to **complete the Archive**.
 
 Plants keep growing while the app is closed, and the phone sends a reminder before a plant needs water.
+
+### Seed packets to scan
+
+Point the camera at one of these packets (on paper or on another screen) to unlock that plant. Each one is tracked at about 40 × 50 cm.
+
+| Chili | Banana | Cactus |
+| --- | --- | --- |
+| <img src="Assets/Images/Chili_Seeds.png" width="200" alt="Chili seed packet" /> | <img src="Assets/Images/Banana_Seeds.png" width="200" alt="Banana seed packet" /> | <img src="Assets/Images/Cactus_Seeds.png" width="200" alt="Cactus seed packet" /> |
 
 ---
 
@@ -189,7 +198,7 @@ Costs **15**. While active, the plant grows **twice as fast**. It does not drain
 | Handling auth issues | Every Firebase Auth error is turned into a plain message (`FirebaseLoginUI.cs`) |
 | User-friendly errors | Shop pop-ups explain why something cannot be bought (not enough coins, no free pot, locked, full); a **Wallet full!** toast past 9,999 coins; locked Archive cards say how to unlock them; failed saves retry every 30 seconds |
 | Database / auth fallback | The garden is also saved on the phone; the newer of the phone and cloud copy is used |
-| Web + Unity + Firebase | The website reads the same database as the game, for example the biggest-harvest leaderboard. _Team: list what your website shows._ |
+| Web + Unity + Firebase | The website (in its own repository, linked at the top) reads the same Firebase Realtime Database as the game |
 | Archive screen | Locked cards show a hint; unlocked cards open a full page on growing the real plant (`ArchiveCard.cs`, `ArchiveInfoPage.cs`, `PlantArchive.cs`) |
 | Soft-lock rescue | A player with no coins, no seeds and no living plants gets a free seed in the shop and an **"A helping hand"** pop-up (`SoftLockRescue.cs`) |
 | Pots stay on the floor | A moved pot always drops back onto the detected floor (`GrabObject.cs`) |
@@ -218,6 +227,14 @@ Rules, admin setup, sample data and the leaderboard query are explained in [Fire
 
 **Demo tip:** sign in with an admin account. Admins have unlimited coins and items, but still unlock plants by scanning packets and Archive pages by growing, so the whole game can be shown. Each tap of **Speed Up** in the garden jumps to the next thing that happens to a plant: it needs water, grows a stage, is ready to harvest, or dies. For example, tap once and the plant needs water; tap again without watering and it dies. Water it between taps to grow it all the way, then harvest every plant once to show the Archive being completed.
 
+---
+
+## Known issues and limitations
+
+- Only one copy of each seed packet is tracked at a time. Scanning two Chili packets at once shows one.
+- Mainly tested in the Unity Editor with XR Simulation.
+- Personal bests are saved to Firebase but are not shown inside the game; the Archive pages are fixed info pages.
+- Coins earned past the 9,999 wallet cap are lost (a **Wallet full!** toast warns the player).
 ---
 
 ## Credits
