@@ -6,7 +6,7 @@ Planterra promotes a real seed store. Players scan the image on a real seed pack
 
 | | |
 | --- | --- |
-| **Team** | _Name (Student ID)_, _Name (Student ID)_ |
+| **Team** | _BackPain_ |
 | **Platform** | Android / iOS (AR Foundation), tested in the Unity Editor with XR Simulation |
 | **Unity** | Unity 6 (6000.3.13f1), AR Foundation 6.5, XR Interaction Toolkit 3.5 |
 | **Backend** | Firebase Authentication + Realtime Database |
