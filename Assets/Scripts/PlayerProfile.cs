@@ -28,6 +28,8 @@ public class PlayerProfile : MonoBehaviour
     private const float LoadTimeLimitSeconds = 15f;
     // Every player's planted pots are stored separately under gardens/{their Firebase user id}.
     private const string GardensPath = "gardens";
+    // Accounts listed under admins/{user id} with the value true are admins (set by hand in the Firebase console).
+    private const string AdminsPath = "admins";
     // Small garden changes upload at most this often. Important changes upload straight away.
     private const float GardenUploadIntervalSeconds = 30f;
     // Dates are saved as text like 2026-12-09 so the website can read them easily.
@@ -45,7 +47,7 @@ public class PlayerProfile : MonoBehaviour
     private bool isListeningForServerTime;
     private bool hasCheckedDailyReward;
 
-    // ---------- Events for UI (none is connected yet) ----------
+    // ---------- Events for UI (PlayerStatLabel and ShopBuyButton listen to Changed) ----------
 
     /// <summary>Called after any value changes, so coin counters and inventories can refresh.</summary>
     public static event Action Changed;
@@ -94,10 +96,18 @@ public class PlayerProfile : MonoBehaviour
 
     public int Coins => data.coins;
     public int FertiliserCount => data.fertiliser;
-    public IReadOnlyList<HarvestedProduce> Produce => data.produce;
 
     // True when testing without an account: seeds and fertiliser are not used up.
     private bool UsesFreeTestItems => !IsSignedIn && PlayerDataSettings.Current.UnlimitedItemsWhenSignedOut;
+
+    /// <summary>
+    /// True for the team's own accounts (listed under "admins" in the database), for showcasing and testing.
+    /// Admins have unlimited coins, seeds and fertiliser, every pot, everything unlocked, and the Speed Up button.
+    /// </summary>
+    public bool IsAdmin { get; private set; }
+
+    // Seeds, fertiliser and pots never run out for admins, or when testing signed out.
+    private bool HasUnlimitedItems => IsAdmin || UsesFreeTestItems;
 
     // ---------- Signing in and out ----------
 
@@ -115,11 +125,13 @@ public class PlayerProfile : MonoBehaviour
 
         DatabaseReference reference;
         DatabaseReference gardenRef;
+        DatabaseReference adminRef;
         try
         {
             FirebaseDatabase database = GetDatabase();
             reference = database.GetReference(UsersPath).Child(user.UserId);
             gardenRef = database.GetReference(GardensPath).Child(user.UserId);
+            adminRef = database.GetReference(AdminsPath).Child(user.UserId);
             ListenForServerTime(database);
         }
         catch (Exception exception)
@@ -161,25 +173,53 @@ public class PlayerProfile : MonoBehaviour
             {
                 if (finished)
                     return;
-                finished = true;
 
                 if (gardenTask.IsFaulted || gardenTask.IsCanceled)
                 {
+                    finished = true;
                     Debug.LogError("Could not load the player's garden: " + DescribeFailure(gardenTask), this);
                     onFinished?.Invoke(false, "Could not load your garden. " + DescribeFailure(gardenTask));
                     return;
                 }
 
-                FinishLoading(user, reference, gardenRef, profileTask.Result, gardenTask.Result);
-                onFinished?.Invoke(true, null);
+                // Step 3: check whether this is one of the team's admin accounts.
+                adminRef.GetValueAsync().ContinueWithOnMainThread(adminTask =>
+                {
+                    if (finished)
+                        return;
+                    finished = true;
+
+                    FinishLoading(user, reference, gardenRef, profileTask.Result, gardenTask.Result, ReadAdminFlag(adminTask));
+                    onFinished?.Invoke(true, null);
+                });
             });
         });
     }
 
+    /// <summary>
+    /// True only if the database holds "true" at admins/{user id}. Any problem reading it (for example
+    /// database rules that do not allow it yet) simply means a normal player, so signing in never fails here.
+    /// </summary>
+    private bool ReadAdminFlag(System.Threading.Tasks.Task<DataSnapshot> adminTask)
+    {
+        if (adminTask.IsFaulted || adminTask.IsCanceled)
+        {
+            Debug.LogWarning("Could not check for admin access, so signing in as a normal player. " +
+                             "Check the database rules let players read admins/{their id}. " + DescribeFailure(adminTask), this);
+            return false;
+        }
+
+        return adminTask.Result.Exists && adminTask.Result.Value is bool isAdmin && isAdmin;
+    }
+
     /// <summary>Switches the profile to the loaded account once all of its data has arrived.</summary>
     private void FinishLoading(FirebaseUser user, DatabaseReference profileRef, DatabaseReference gardenRef,
-        DataSnapshot profileSnapshot, DataSnapshot gardenSnapshot)
+        DataSnapshot profileSnapshot, DataSnapshot gardenSnapshot, bool isAdmin)
     {
+        IsAdmin = isAdmin;
+        if (isAdmin)
+            Debug.Log("Signed in as an admin: unlimited items, everything unlocked and the Speed Up button.", this);
+
         bool isNewAccount = !profileSnapshot.Exists;
         PlayerProfileData loadedData = isNewAccount
             ? CreateNewAccountData()
@@ -188,6 +228,8 @@ public class PlayerProfile : MonoBehaviour
         if (loadedData == null)
             loadedData = CreateNewAccountData();
         loadedData.FillMissingParts();
+        // Saves from before pots existed have no pots, so give them the starting amount.
+        loadedData.pots = Mathf.Max(loadedData.pots, PlayerDataSettings.Current.StartingPots);
         // Keep the email up to date so the website can show who the account belongs to.
         loadedData.email = user.Email;
 
@@ -202,6 +244,8 @@ public class PlayerProfile : MonoBehaviour
 
         if (isNewAccount)
             SaveNow();
+        else
+            SellLeftoverProduce();
 
         Debug.Log($"Loaded player data for {user.Email}: {data.coins} coins.", this);
         Changed?.Invoke();
@@ -244,6 +288,7 @@ public class PlayerProfile : MonoBehaviour
         userReference = null;
         gardenReference = null;
         userId = null;
+        IsAdmin = false;
         CloudGardenJson = null;
         PendingDailyReward = null;
         data = new PlayerProfileData();
@@ -328,12 +373,18 @@ public class PlayerProfile : MonoBehaviour
         data.coins += amount;
         data.totalCoinsEarned += amount;
         MarkChanged();
+        GameSounds.PlayMoney();
     }
 
     /// <summary>Takes coins if the player has enough. Returns false and changes nothing if not.</summary>
     public bool TrySpendCoins(int amount)
     {
-        if (amount < 0 || data.coins < amount)
+        if (amount < 0)
+            return false;
+        // Admins have unlimited coins, so buying is free and their saved coins never change.
+        if (IsAdmin)
+            return true;
+        if (data.coins < amount)
             return false;
 
         data.coins -= amount;
@@ -343,28 +394,67 @@ public class PlayerProfile : MonoBehaviour
 
     // ---------- Seeds ----------
 
-    public bool IsSeedUnlocked(PlantSpecies species) => data.unlockedSeeds.Get(species);
-
-    public int SeedCount(PlantSpecies species) => data.seeds.Get(species);
-
-    /// <summary>True if the player can plant this species right now.</summary>
-    public bool HasSeed(PlantSpecies species) => UsesFreeTestItems || data.seeds.Get(species) > 0;
+    public bool IsSeedUnlocked(PlantSpecies species) => IsAdmin || data.unlockedSeeds.Get(species);
 
     /// <summary>
-    /// Unlocks a species after its seed packet is scanned, and gives one free seed to plant now.
-    /// Returns true only the first time; scanning the same packet again does nothing.
+    /// Seeds of one plant waiting to be planted. Each owned seed appears in front of the camera when the
+    /// garden opens, and the shop never sells more seeds than there are empty pots for them.
     /// </summary>
-    public bool UnlockSeed(PlantSpecies species)
+    public int SeedCount(PlantSpecies species) => data.seeds.Get(species);
+
+    /// <summary>All seeds waiting to be planted, of every plant.</summary>
+    public int TotalSeedsWaiting
     {
+        get
+        {
+            int total = 0;
+            foreach (PlantSpecies species in Enum.GetValues(typeof(PlantSpecies)))
+                total += data.seeds.Get(species);
+            return total;
+        }
+    }
+
+    /// <summary>
+    /// Called the first time a seed packet is scanned. Unlocks the plant for the shop, and gives one free seed:
+    /// on the packet straight away if there is an empty pot for it, otherwise as a free seed waiting in the shop.
+    /// Scanning a packet that is already unlocked gives nothing, so packets cannot be rescanned for free seeds.
+    /// </summary>
+    public PacketScanResult ScanSeedPacket(PlantSpecies species, bool hasEmptyPot)
+    {
+        // The account's own record is used (not IsAdmin), so admins still get the real first-scan experience.
         if (data.unlockedSeeds.Get(species))
-            return false;
+            return PacketScanResult.AlreadyUnlocked;
 
         data.unlockedSeeds.Set(species, true);
-        data.seeds.Add(species, 1);
-        Debug.Log($"Unlocked {species} seeds and added one free seed.", this);
+        PacketScanResult result;
+        if (hasEmptyPot)
+        {
+            data.seeds.Add(species, 1);
+            result = PacketScanResult.UnlockedWithSeed;
+        }
+        else
+        {
+            data.freeSeeds.Set(species, true);
+            result = PacketScanResult.UnlockedFreeSeedInShop;
+        }
+
+        Debug.Log($"Unlocked {species}: {result}.", this);
         MarkChanged();
         SeedUnlocked?.Invoke(species);
-        return true;
+        return result;
+    }
+
+    /// <summary>True if the shop owes the player one free seed of this plant (see ScanSeedPacket).</summary>
+    public bool HasFreeSeedInShop(PlantSpecies species) => data.freeSeeds.Get(species);
+
+    /// <summary>Uses up the free shop seed of this plant, when the shop hands it over.</summary>
+    public void UseFreeSeedInShop(PlantSpecies species)
+    {
+        if (!data.freeSeeds.Get(species))
+            return;
+
+        data.freeSeeds.Set(species, false);
+        MarkChanged();
     }
 
     /// <summary>Adds seeds, for example from the shop.</summary>
@@ -380,19 +470,21 @@ public class PlayerProfile : MonoBehaviour
     /// <summary>Uses up one seed when it is planted. Returns false if the player has none.</summary>
     public bool TryUseSeed(PlantSpecies species)
     {
-        if (UsesFreeTestItems)
+        // Count the seed down whenever there is one, even for admins, so a planted seed does not
+        // appear again the next time the garden opens.
+        if (data.seeds.Get(species) > 0)
+        {
+            data.seeds.Add(species, -1);
+            MarkChanged();
             return true;
-        if (data.seeds.Get(species) <= 0)
-            return false;
+        }
 
-        data.seeds.Add(species, -1);
-        MarkChanged();
-        return true;
+        return HasUnlimitedItems;
     }
 
     // ---------- Fertiliser ----------
 
-    public bool HasFertiliser => UsesFreeTestItems || data.fertiliser > 0;
+    public bool HasFertiliser => HasUnlimitedItems || data.fertiliser > 0;
 
     /// <summary>Adds fertiliser, for example from the shop.</summary>
     public void AddFertiliser(int amount)
@@ -400,14 +492,17 @@ public class PlayerProfile : MonoBehaviour
         if (amount <= 0)
             return;
 
-        data.fertiliser += amount;
+        data.fertiliser = Mathf.Min(data.fertiliser + amount, PlayerDataSettings.Current.MaxFertiliser);
         MarkChanged();
     }
+
+    /// <summary>False once the player holds the most fertiliser allowed (see PlayerDataSettings).</summary>
+    public bool HasRoomForFertiliser => data.fertiliser < PlayerDataSettings.Current.MaxFertiliser;
 
     /// <summary>Uses up one fertiliser when it is poured. Returns false if the player has none.</summary>
     public bool TryUseFertiliser()
     {
-        if (UsesFreeTestItems)
+        if (HasUnlimitedItems)
             return true;
         if (data.fertiliser <= 0)
             return false;
@@ -415,6 +510,35 @@ public class PlayerProfile : MonoBehaviour
         data.fertiliser--;
         MarkChanged();
         return true;
+    }
+
+    // ---------- Pots ----------
+
+    /// <summary>Pots the player owns. Admins, and testers signed out, can use every pot.</summary>
+    public int PotCount => HasUnlimitedItems ? PlayerDataSettings.Current.MaxPots : data.pots;
+
+    /// <summary>Adds pots, for example from the shop. Never goes past the pot limit.</summary>
+    public void AddPots(int amount)
+    {
+        if (amount <= 0)
+            return;
+
+        data.pots = Mathf.Min(data.pots + amount, PlayerDataSettings.Current.MaxPots);
+        MarkChanged();
+    }
+
+    /// <summary>
+    /// Accounts made before pots could be bought may already have more plants than they own pots.
+    /// Give them enough pots to hold their garden, so nobody loses a pot they were already using.
+    /// </summary>
+    public void EnsureOwnsAtLeastPots(int count)
+    {
+        int needed = Mathf.Min(count, PlayerDataSettings.Current.MaxPots);
+        if (data.pots >= needed)
+            return;
+
+        data.pots = needed;
+        MarkChanged();
     }
 
     // ---------- Plant records ----------
@@ -428,7 +552,7 @@ public class PlayerProfile : MonoBehaviour
     }
 
     /// <summary>
-    /// Counts a fully grown plant and rolls its random produce, which goes into the inventory to sell.
+    /// Counts a fully grown plant, rolls its random produce and sells it straight away for coins.
     /// hadCarefulCare is true when the plant never ran out of water.
     /// </summary>
     public HarvestedProduce RecordHarvest(PlantSpecies species, bool hadCarefulCare)
@@ -438,11 +562,13 @@ public class PlayerProfile : MonoBehaviour
         HarvestedProduce produce = HarvestRoller.Roll(species, hadCarefulCare, IsPityDue());
         UpdatePityCounter(produce);
         UpdatePersonalBest(species, produce);
-        data.produce.Add(produce);
-        Debug.Log($"Harvested {produce.yield} {produce.quality} {produce.species} " +
-                  $"({produce.weightGrams} g), worth {produce.sellValue} coins.", this);
+        UpdateBiggestHarvest(produce);
 
-        MarkChanged();
+        // Harvests are sold automatically, so the player gets the coins right away. EarnCoins also saves.
+        EarnCoins(produce.sellValue);
+        Debug.Log($"Harvested and sold {produce.yield} {produce.quality} {produce.species} " +
+                  $"({produce.weightGrams} g, size x{produce.sizeMultiplier}) for {produce.sellValue} coins.", this);
+
         HarvestRolled?.Invoke(produce);
         return produce;
     }
@@ -477,20 +603,40 @@ public class PlayerProfile : MonoBehaviour
     }
 
     /// <summary>
+    /// Keeps the player's biggest harvest of any plant, for the website's leaderboard.
+    /// "Biggest" means the largest size roll, so every plant has a fair chance: weight would always favour bananas.
+    /// </summary>
+    private void UpdateBiggestHarvest(HarvestedProduce produce)
+    {
+        HarvestedProduce currentBiggest = data.biggestHarvest;
+        if (currentBiggest != null && produce.sizeMultiplier <= currentBiggest.sizeMultiplier)
+            return;
+
+        data.biggestHarvest = produce;
+        Debug.Log($"New biggest harvest: {produce.species} at size x{produce.sizeMultiplier}.", this);
+    }
+
+    /// <summary>
     /// The archive page for a plant opens after the player has grown that plant to full size once.
     /// </summary>
-    public bool IsArchiveUnlocked(PlantSpecies species) => data.fullyGrown.Get(species) > 0;
+    public bool IsArchiveUnlocked(PlantSpecies species) => IsAdmin || data.fullyGrown.Get(species) > 0;
 
-    /// <summary>Takes one harvest out of the inventory. Used by the shop when it is sold.</summary>
-    public bool TryRemoveProduce(string produceId, out HarvestedProduce removed)
+    /// <summary>
+    /// Older saves could hold harvests that were waiting to be sold in the shop. Harvests now sell
+    /// automatically, so turn any of those leftovers into coins once, when the account loads.
+    /// </summary>
+    private void SellLeftoverProduce()
     {
-        removed = data.produce.Find(item => item.id == produceId);
-        if (removed == null)
-            return false;
+        if (data.produce.Count == 0)
+            return;
 
-        data.produce.Remove(removed);
-        MarkChanged();
-        return true;
+        int coins = 0;
+        foreach (HarvestedProduce item in data.produce)
+            coins += item.sellValue;
+
+        data.produce.Clear();
+        EarnCoins(coins);
+        Debug.Log($"Sold {coins} coins of harvests left over from an older save.", this);
     }
 
     // ---------- Saving ----------
@@ -565,6 +711,7 @@ public class PlayerProfile : MonoBehaviour
         {
             coins = settings.StartingCoins,
             fertiliser = settings.StartingFertiliser,
+            pots = settings.StartingPots,
             createdAtUnixMs = GameClock.UnixTimeMilliseconds
         };
     }
@@ -584,6 +731,17 @@ public class PlayerProfile : MonoBehaviour
 }
 
 /// <summary>The coins given by one daily reward and the streak that earned them.</summary>
+/// <summary>What happened when a seed packet was scanned, so the game can tell the player.</summary>
+public enum PacketScanResult
+{
+    // Scanned before: nothing new is given.
+    AlreadyUnlocked,
+    // First scan with an empty pot ready: the free seed appears on the packet.
+    UnlockedWithSeed,
+    // First scan with no empty pot: the free seed waits in the shop instead.
+    UnlockedFreeSeedInShop
+}
+
 public class DailyReward
 {
     public readonly int coins;

@@ -1,6 +1,6 @@
 {
   "admins": {
-    "ADMIN_UID_GOES_HERE": true
+    "oNGNUgKMf9h0qciyN157DBL6McJ2": true
   },
   "users": {
     "sampleUserA1b2C3": {
@@ -17,15 +17,15 @@
         "Cactus": { "id": "", "species": "", "quality": "", "yield": 0, "sizeMultiplier": 0, "weightGrams": 0, "carefulCareBonus": false, "pityBonus": false, "wasPersonalBest": false, "sellValue": 0, "harvestedAtUnixMs": 0 },
         "Chili": { "id": "h-chili-03", "species": "Chili", "quality": "Good", "yield": 14, "sizeMultiplier": 1.05, "weightGrams": 220, "carefulCareBonus": false, "pityBonus": false, "wasPersonalBest": true, "sellValue": 84, "harvestedAtUnixMs": 1796601600000 }
       },
+      "biggestHarvest": { "id": "h-banana-01", "species": "Banana", "quality": "Great", "yield": 7, "sizeMultiplier": 1.21, "weightGrams": 1016, "carefulCareBonus": true, "pityBonus": false, "wasPersonalBest": true, "sellValue": 175, "harvestedAtUnixMs": 1796688000000 },
       "harvestsSinceRare": 1,
       "lastDailyRewardDate": "2026-12-09",
       "dailyStreak": 3,
       "unlockedSeeds": { "Banana": true, "Cactus": false, "Chili": true },
       "seeds": { "Banana": 0, "Cactus": 0, "Chili": 2 },
-      "fertiliser": 1,
-      "produce": [
-        { "id": "h-chili-03", "species": "Chili", "quality": "Good", "yield": 14, "sizeMultiplier": 1.05, "weightGrams": 220, "carefulCareBonus": false, "pityBonus": false, "wasPersonalBest": true, "sellValue": 84, "harvestedAtUnixMs": 1796601600000 }
-      ]
+      "freeSeeds": { "Banana": false, "Cactus": false, "Chili": false },
+      "pots": 2,
+      "fertiliser": 1
     },
     "sampleUserD4e5F6": {
       "email": "player.two@example.com",
@@ -41,11 +41,14 @@
         "Cactus": { "id": "", "species": "", "quality": "", "yield": 0, "sizeMultiplier": 0, "weightGrams": 0, "carefulCareBonus": false, "pityBonus": false, "wasPersonalBest": false, "sellValue": 0, "harvestedAtUnixMs": 0 },
         "Chili": { "id": "", "species": "", "quality": "", "yield": 0, "sizeMultiplier": 0, "weightGrams": 0, "carefulCareBonus": false, "pityBonus": false, "wasPersonalBest": false, "sellValue": 0, "harvestedAtUnixMs": 0 }
       },
+      "biggestHarvest": { "id": "", "species": "", "quality": "", "yield": 0, "sizeMultiplier": 0, "weightGrams": 0, "carefulCareBonus": false, "pityBonus": false, "wasPersonalBest": false, "sellValue": 0, "harvestedAtUnixMs": 0 },
       "harvestsSinceRare": 0,
       "lastDailyRewardDate": "2026-12-09",
       "dailyStreak": 1,
       "unlockedSeeds": { "Banana": false, "Cactus": true, "Chili": false },
       "seeds": { "Banana": 0, "Cactus": 0, "Chili": 0 },
+      "freeSeeds": { "Banana": false, "Cactus": true, "Chili": false },
+      "pots": 1,
       "fertiliser": 1
     }
   },

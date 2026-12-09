@@ -27,8 +27,13 @@ public class ImageTracker : MonoBehaviour
     // Names in this set are not shown again after the player uses those items.
     private HashSet<string> consumedPlaceables = new HashSet<string>();
 
-    // Species already reported as having no seeds left, so the message is not repeated every frame.
-    private HashSet<PlantSpecies> reportedNoSeeds = new HashSet<PlantSpecies>();
+    // Packets that gave their free seed this session. The seed keeps showing on the packet until it is
+    // planted, even if the camera loses the packet for a moment.
+    private HashSet<PlantSpecies> packetSeedsGiven = new HashSet<PlantSpecies>();
+
+    // Packets already scanned (before or this session) that have been explained to the player,
+    // so the message is not repeated every frame the packet is visible.
+    private HashSet<PlantSpecies> reportedPackets = new HashSet<PlantSpecies>();
 
     private void Start()
     {
@@ -103,8 +108,8 @@ public class ImageTracker : MonoBehaviour
                 return;
             }
 
-            // A seed packet unlocks its plant for the account on the first scan. The seed only
-            // appears while the player owns one, so packets cannot be rescanned for free seeds.
+            // A seed packet unlocks its plant for the account on the first scan, and only that first
+            // scan can show a free seed, so packets cannot be rescanned for free seeds.
             PlantSeed seed = spawnedPrefab.GetComponentInChildren<PlantSeed>(true);
             if (seed != null && trackedImage.trackingState == TrackingState.Tracking
                 && !spawnedPrefab.activeSelf && !CanShowSeed(seed.Species))
@@ -135,21 +140,44 @@ public class ImageTracker : MonoBehaviour
     }
 
     /// <summary>
-    /// Unlocks the species on the player's account if this is its first scan (which also gives
-    /// one free seed), then returns true if the player has a seed to show.
+    /// Decides whether the seed appears on a scanned packet:
+    /// - First scan with an empty pot ready: the plant unlocks and its free seed appears on the packet.
+    /// - First scan without an empty pot: the plant unlocks and the free seed waits in the shop instead.
+    /// - Already unlocked: no seed. More seeds are bought in the shop.
     /// </summary>
     private bool CanShowSeed(PlantSpecies species)
     {
-        PlayerProfile profile = PlayerProfile.Instance;
-        profile.UnlockSeed(species);
-
-        if (profile.HasSeed(species))
+        if (packetSeedsGiven.Contains(species))
             return true;
 
-        // Tracking updates arrive every frame, so log this only once per species each session.
-        if (reportedNoSeeds.Add(species))
-            Debug.Log($"{species} is unlocked, but there are no {species} seeds left. Buy more in the shop.", this);
-        return false;
+        PacketScanResult result = PlayerProfile.Instance.ScanSeedPacket(species, GardenPots.FreeForNewSeed > 0);
+        string plantName = PlantDisplayName(species);
+
+        switch (result)
+        {
+            case PacketScanResult.UnlockedWithSeed:
+                packetSeedsGiven.Add(species);
+                reportedPackets.Add(species);
+                GameToast.Show($"{plantName} unlocked! Drop the free seed into an empty pot.");
+                return true;
+
+            case PacketScanResult.UnlockedFreeSeedInShop:
+                reportedPackets.Add(species);
+                GameToast.Show($"{plantName} unlocked! No empty pot right now, so your free seed is waiting in the shop.");
+                return false;
+
+            default:
+                // Tracking updates arrive every frame, so explain this only once per packet each session.
+                if (reportedPackets.Add(species))
+                    GameToast.Show($"{plantName} is already unlocked. Get more seeds in the shop.");
+                return false;
+        }
+    }
+
+    private static string PlantDisplayName(PlantSpecies species)
+    {
+        PlantSpeciesData plant = PlantLibrary.Get(species);
+        return plant != null ? plant.DisplayName : species.ToString();
     }
 
     /// <summary>
@@ -182,6 +210,10 @@ public class ImageTracker : MonoBehaviour
             PlantSeed seed = placeable.GetComponentInParent<PlantSeed>();
             if (seed == null)
                 seed = placeable.GetComponentInChildren<PlantSeed>();
+
+            // A seed placed from the player's inventory is not one of the packet seeds, so the packet keeps working.
+            if (seed != null && seed.PlacedFromInventory)
+                return false;
 
             string candidateName = supply != null ? supply.TrackedPrefabName
                 : seed != null ? seed.TrackedPrefabName

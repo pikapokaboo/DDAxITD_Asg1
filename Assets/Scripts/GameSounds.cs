@@ -29,6 +29,19 @@ public class GameSounds : ScriptableObject
     [SerializeField] private AudioClip pop;
     [SerializeField, Range(0f, 1f)] private float popVolume = 0.8f;
 
+    [Header("Money and shop")]
+    [Tooltip("Plays whenever the player earns coins (harvest sold, daily reward).")]
+    [SerializeField] private AudioClip money;
+    [SerializeField, Range(0f, 1f)] private float moneyVolume = 0.8f;
+    [Tooltip("Plays when something is bought in the shop.")]
+    [SerializeField] private AudioClip purchase;
+    [SerializeField, Range(0f, 1f)] private float purchaseVolume = 0.8f;
+
+    [Header("Buttons")]
+    [Tooltip("Short click played when any button is tapped, so the player knows the tap registered.")]
+    [SerializeField] private AudioClip buttonTap;
+    [SerializeField, Range(0f, 1f)] private float buttonTapVolume = 0.6f;
+
     private static GameSounds settings;
     private static bool hasWarnedMissingSettings;
 
@@ -48,6 +61,30 @@ public class GameSounds : ScriptableObject
         GameSounds sounds = Load();
         if (sounds != null)
             PlayOnce(sounds.levelUp, sounds.levelUpVolume);
+    }
+
+    /// <summary>Plays the cha-ching sound once, for earning coins.</summary>
+    public static void PlayMoney()
+    {
+        GameSounds sounds = Load();
+        if (sounds != null)
+            PlayOnce(sounds.money, sounds.moneyVolume);
+    }
+
+    /// <summary>Plays the ding sound once, for a successful purchase.</summary>
+    public static void PlayPurchase()
+    {
+        GameSounds sounds = Load();
+        if (sounds != null)
+            PlayOnce(sounds.purchase, sounds.purchaseVolume);
+    }
+
+    /// <summary>Plays the button blip once.</summary>
+    public static void PlayButtonTap()
+    {
+        GameSounds sounds = Load();
+        if (sounds != null)
+            PlayOnce(sounds.buttonTap, sounds.buttonTapVolume);
     }
 
     /// <summary>
@@ -89,6 +126,8 @@ public class GameSounds : ScriptableObject
             return;
 
         GameObject soundObject = new GameObject("One-Shot Sound: " + clip.name);
+        // Keep the sound alive through a scene change, for example a button that opens another scene.
+        Object.DontDestroyOnLoad(soundObject);
         AudioSource source = soundObject.AddComponent<AudioSource>();
         source.spatialBlend = 0f;
         source.PlayOneShot(clip, volume);

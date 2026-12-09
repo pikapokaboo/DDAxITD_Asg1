@@ -1,0 +1,98 @@
+using UnityEngine;
+
+/// <summary>
+/// Turns rewards into pop-ups, so the player sees what they earned:
+/// - Harvests: the quality, how many, the weight and size, the coins, and any special bonus.
+/// - Daily reward: the coins and how many days in a row the player has signed in.
+/// Put it next to a GamePopup (it uses GamePopup.Show). The daily reward is claimed in the background
+/// after signing in, so it may arrive while this scene is open or before it; both cases are covered.
+/// </summary>
+public class RewardPopups : MonoBehaviour
+{
+    [Header("Quality colours (shown in the harvest title)")]
+    [SerializeField] private Color commonColor = new Color(0.55f, 0.42f, 0.35f);
+    [SerializeField] private Color goodColor = new Color(0.30f, 0.62f, 0.30f);
+    [SerializeField] private Color greatColor = new Color(0.25f, 0.50f, 0.85f);
+    [SerializeField] private Color perfectColor = new Color(0.62f, 0.30f, 0.80f);
+    [SerializeField] private Color goldenColor = new Color(0.90f, 0.65f, 0.05f);
+
+    [Tooltip("Colour of the coins line and bonus lines.")]
+    [SerializeField] private Color highlightColor = new Color(0.78f, 0.32f, 0.55f);
+
+    private void OnEnable()
+    {
+        PlayerProfile.HarvestRolled += ShowHarvest;
+        PlayerProfile.DailyRewardClaimed += ShowDailyReward;
+    }
+
+    private void OnDisable()
+    {
+        PlayerProfile.HarvestRolled -= ShowHarvest;
+        PlayerProfile.DailyRewardClaimed -= ShowDailyReward;
+    }
+
+    private void Start()
+    {
+        // The reward may have been claimed while another scene was open, before this one existed.
+        PlayerProfile profile = PlayerProfile.Existing;
+        if (profile != null && profile.PendingDailyReward != null)
+            ShowDailyReward(profile.PendingDailyReward);
+    }
+
+    private void ShowHarvest(HarvestedProduce produce)
+    {
+        PlantSpeciesData plant = PlantLibrary.Get(produce.Species);
+        string plantName = plant != null ? plant.DisplayName : produce.species;
+        string quality = Colored(produce.quality, QualityColor(produce.Quality));
+
+        string message = $"{produce.yield} x {plantName}  ·  {FormatWeight(produce.weightGrams)}  ·  size x{produce.sizeMultiplier:0.00}\n" +
+                         Colored($"<b>+{produce.sellValue} coins</b>", highlightColor);
+
+        // Extra lines for the special moments, so they feel special.
+        HarvestedProduce biggest = PlayerProfile.Instance.Data.biggestHarvest;
+        if (biggest != null && biggest.id == produce.id)
+            message += "\n" + Colored("New biggest harvest!", highlightColor);
+        else if (produce.wasPersonalBest)
+            message += "\n" + Colored($"Your best {plantName} yet!", highlightColor);
+        if (produce.carefulCareBonus)
+            message += "\nNever thirsty: lucky second roll!";
+        if (produce.pityBonus)
+            message += "\nPatience paid off: a guaranteed rare harvest!";
+
+        GamePopup.Show($"{quality} {plantName}!", message);
+    }
+
+    private void ShowDailyReward(DailyReward reward)
+    {
+        string days = reward.streakDays == 1 ? "Welcome back!" : $"{reward.streakDays} days in a row!";
+        string message = $"{days}\n" + Colored($"<b>+{reward.coins} coins</b>", highlightColor) +
+                         "\nCome back tomorrow for more.";
+
+        GamePopup.Show("Daily reward", message);
+        // Only show it once, even when another scene with a pop-up opens later.
+        PlayerProfile.Instance.MarkDailyRewardShown();
+    }
+
+    private Color QualityColor(ProduceQuality quality)
+    {
+        switch (quality)
+        {
+            case ProduceQuality.Good: return goodColor;
+            case ProduceQuality.Great: return greatColor;
+            case ProduceQuality.Perfect: return perfectColor;
+            case ProduceQuality.Golden: return goldenColor;
+            default: return commonColor;
+        }
+    }
+
+    // TextMeshPro "rich text" colours part of a line: <color=#RRGGBB>text</color>.
+    private static string Colored(string text, Color color)
+    {
+        return $"<color=#{ColorUtility.ToHtmlStringRGB(color)}>{text}</color>";
+    }
+
+    private static string FormatWeight(int grams)
+    {
+        return grams >= 1000 ? $"{grams / 1000f:0.0} kg" : $"{grams} g";
+    }
+}

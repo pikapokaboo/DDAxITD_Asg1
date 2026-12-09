@@ -48,6 +48,11 @@ public class GardenManager : MonoBehaviour
              "minimised or closed, and whenever a plant is added, cared for or removed.")]
     [SerializeField, Min(1f)] private float autoSaveSeconds = 10f;
 
+    [Header("Speed Up (admins only)")]
+    [Tooltip("How many times faster the garden runs while an admin has Speed Up on. With 60, one real " +
+             "second counts as one minute, so a neglected plant visibly wilts and dies in under a minute.")]
+    [SerializeField, Min(1f)] private float speedUpMultiplier = 60f;
+
     /// <summary>The garden in the current scene, or null if none was added.</summary>
     public static GardenManager Instance { get; private set; }
 
@@ -64,6 +69,10 @@ public class GardenManager : MonoBehaviour
 
     /// <summary>The Base_Pot prefab, used to turn a cleared dead plant back into an empty pot.</summary>
     public GameObject BasePotPrefab => basePotPrefab;
+
+    /// <summary>True while the garden runs faster for a demo. Only admins can turn it on.</summary>
+    public bool IsSpeedUpOn { get; private set; }
+    public float SpeedUpMultiplier => speedUpMultiplier;
     public Vector3 TimerLocalPosition { get; private set; } = Vector3.up;
     public Quaternion TimerLocalRotation { get; private set; } = Quaternion.identity;
 
@@ -116,6 +125,9 @@ public class GardenManager : MonoBehaviour
         // Nothing should be scheduled while the player is in the game.
         PlantNotifications.CancelAll();
         LoadGarden();
+        // Players from before pots were sold keep enough pots for the plants they already have.
+        PlayerProfile.Instance.EnsureOwnsAtLeastPots(plants.Count);
+        GardenPots.NotifyChanged();
     }
 
     private void Start()
@@ -130,6 +142,8 @@ public class GardenManager : MonoBehaviour
         if (isRestoring || Time.realtimeSinceStartup < clockHeldUntil)
             return;
 
+        if (IsSpeedUpOn)
+            AddSpeedUpTime();
         AdvanceClockToNow();
 
         if (Time.realtimeSinceStartup >= nextAutoSaveTime)
@@ -177,6 +191,7 @@ public class GardenManager : MonoBehaviour
         if (!plants.Contains(plant))
             plants.Add(plant);
         SaveGarden(true);
+        GardenPots.NotifyChanged();
     }
 
     /// <summary>Stops tracking a plant that was harvested or cleared.</summary>
@@ -184,7 +199,11 @@ public class GardenManager : MonoBehaviour
     {
         plants.Remove(plant);
         SaveGarden(true);
+        GardenPots.NotifyChanged();
     }
+
+    /// <summary>How many pots have a plant in them (alive or dead), so GardenPots can count pots in use.</summary>
+    public int PlantCount => plants.Count;
 
     /// <summary>Returns the growth, care and death settings for a species.</summary>
     public PlantCareRules GetRules(PlantSpecies species)
@@ -315,22 +334,42 @@ public class GardenManager : MonoBehaviour
 
     private GardenSaveData ReadLocalSave()
     {
-        if (!File.Exists(SaveFilePath))
+        return ReadSaveFile(SaveFilePath);
+    }
+
+    private static GardenSaveData ReadSaveFile(string path)
+    {
+        if (!File.Exists(path))
             return null;
 
         try
         {
-            return ParseSave(File.ReadAllText(SaveFilePath));
+            return ParseSave(File.ReadAllText(path));
         }
         catch (Exception exception)
         {
-            Debug.LogWarning("The garden save file on this phone could not be read: " + exception.Message, this);
+            Debug.LogWarning("The garden save file on this phone could not be read: " + exception.Message);
             return null;
         }
     }
 
+    /// <summary>
+    /// How many pots hold a plant, read from the newest garden save. Used outside the game scene,
+    /// such as in the shop, where there is no Garden Manager to ask.
+    /// </summary>
+    public static int CountSavedPlants()
+    {
+        GardenSaveData localSave = ReadSaveFile(Path.Combine(Application.persistentDataPath, SaveFileNameForPlayer()));
+        GardenSaveData cloudSave = PlayerProfile.Existing != null ? ParseSave(PlayerProfile.Existing.CloudGardenJson) : null;
+        GardenSaveData newestSave = localSave;
+        if (cloudSave != null && (localSave == null || cloudSave.SavedAtUtc > localSave.SavedAtUtc))
+            newestSave = cloudSave;
+
+        return newestSave != null ? newestSave.plants.Count : 0;
+    }
+
     /// <summary>Turns saved text back into garden data. Returns null if it is empty or damaged.</summary>
-    private GardenSaveData ParseSave(string json)
+    private static GardenSaveData ParseSave(string json)
     {
         if (string.IsNullOrEmpty(json))
             return null;
@@ -342,7 +381,7 @@ public class GardenManager : MonoBehaviour
         }
         catch (Exception exception)
         {
-            Debug.LogWarning("A garden save could not be read: " + exception.Message, this);
+            Debug.LogWarning("A garden save could not be read: " + exception.Message);
             return null;
         }
     }
@@ -549,6 +588,7 @@ public class GardenManager : MonoBehaviour
 
             plants.Clear();
             PlantNotifications.CancelAll();
+            GardenPots.NotifyChanged();
         }
 
         if (File.Exists(SaveFilePath))
@@ -557,6 +597,31 @@ public class GardenManager : MonoBehaviour
     }
 
     /// <summary>Moves the clock back so the next update acts as if the player was away. Play Mode only.</summary>
+    /// <summary>Turns Speed Up on or off. Does nothing for normal players. Returns whether it is now on.</summary>
+    public bool ToggleSpeedUp()
+    {
+        if (!PlayerProfile.Instance.IsAdmin)
+        {
+            IsSpeedUpOn = false;
+            return false;
+        }
+
+        IsSpeedUpOn = !IsSpeedUpOn;
+        Debug.Log(IsSpeedUpOn ? $"Speed Up on: the garden runs {speedUpMultiplier}x faster." : "Speed Up off.", this);
+        return IsSpeedUpOn;
+    }
+
+    /// <summary>
+    /// Moves the clock back by the extra time this frame, so the next tick covers more time than really passed.
+    /// The clock is never moved ahead of real time, so saves never look like they come from the future
+    /// (which the database rules would reject).
+    /// </summary>
+    private void AddSpeedUpTime()
+    {
+        float extraSeconds = Time.unscaledDeltaTime * (speedUpMultiplier - 1f);
+        clockUtc = clockUtc.AddSeconds(-extraSeconds);
+    }
+
     public void PretendTimePassed(float minutes)
     {
         clockUtc = clockUtc.AddMinutes(-minutes);

@@ -40,13 +40,24 @@ public class PlayerDataSettings : ScriptableObject
 
     [Header("New accounts")]
     [Tooltip("Coins a brand-new account starts with, so the player can buy a little fertiliser.")]
-    [SerializeField, Min(0)] private int startingCoins = 50;
+    [SerializeField, Min(0)] private int startingCoins = 100;
     [Tooltip("Fertiliser a brand-new account starts with, so the player can try it.")]
     [SerializeField, Min(0)] private int startingFertiliser = 1;
 
     [Header("Shop")]
     [Tooltip("Coins to buy one fertiliser. Seed prices are on each plant's asset.")]
-    [SerializeField, Min(0)] private int fertiliserPrice = 20;
+    [SerializeField, Min(0)] private int fertiliserPrice = 30;
+    [Tooltip("The most fertiliser a player can hold. The database rules also check this limit (99), so change both together.")]
+    [SerializeField, Min(1)] private int maxFertiliser = 99;
+
+    [Header("Pots")]
+    [Tooltip("Pots a brand-new account starts with. Existing accounts are raised to this too.")]
+    [SerializeField, Min(1)] private int startingPots = 1;
+    [Tooltip("The most pots a player can own.")]
+    [SerializeField, Min(1)] private int maxPots = 5;
+    [Tooltip("Each pot costs this much more than the last: the next pot costs this times the pots already owned. " +
+             "With 100, the 2nd pot costs 100, the 3rd 200, the 4th 300 and the 5th 400.")]
+    [SerializeField, Min(0)] private int potPriceStep = 100;
 
     [Header("Harvest roll")]
     [Tooltip("The quality tiers a harvest can roll, with their chances and price multipliers.")]
@@ -94,6 +105,11 @@ public class PlayerDataSettings : ScriptableObject
     public int StartingCoins => startingCoins;
     public int StartingFertiliser => startingFertiliser;
     public int FertiliserPrice => fertiliserPrice;
+    public int MaxFertiliser => maxFertiliser;
+    public int MaxPots => maxPots;
+    // Never more than the limit, even if the Inspector values disagree.
+    public int StartingPots => Mathf.Min(startingPots, maxPots);
+    public int PotPriceStep => potPriceStep;
     public QualityTier[] QualityTiers => qualityTiers;
     public float MinSize => Mathf.Min(minSize, maxSize);
     public float MaxSize => Mathf.Max(minSize, maxSize);

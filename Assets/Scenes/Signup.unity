@@ -1647,7 +1647,7 @@ MonoBehaviour:
   signedInPlayerText: {fileID: 0}
   infoColour: {r: 0.93, g: 0.95, b: 0.78, a: 1}
   errorColour: {r: 0.96, g: 0.6, b: 0.45, a: 1}
-  sceneAfterSignIn: GameScene
+  sceneAfterSignIn: MainMenu
   sceneAfterSignOut: 
 --- !u!114 &1700000006 stripped
 MonoBehaviour:

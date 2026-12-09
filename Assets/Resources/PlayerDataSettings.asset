@@ -13,3 +13,10 @@ MonoBehaviour:
   m_Name: PlayerDataSettings
   m_EditorClassIdentifier: Assembly-CSharp::PlayerDataSettings
   databaseUrl: https://ddaxitd-asg1-b2a58-default-rtdb.asia-southeast1.firebasedatabase.app/
+  startingCoins: 100
+  startingFertiliser: 1
+  fertiliserPrice: 30
+  maxFertiliser: 99
+  startingPots: 1
+  maxPots: 5
+  potPriceStep: 100

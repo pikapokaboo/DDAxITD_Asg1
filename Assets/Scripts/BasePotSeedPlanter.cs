@@ -30,6 +30,11 @@ public class BasePotSeedPlanter : MonoBehaviour
     [SerializeField, Min(1f)] private float fertiliserGrowthMultiplier = 2f;
 
     private bool hasPlanted;
+    // True once the new plant has taken this pot's place in the garden, so the pot is not counted twice.
+    private bool hasBecomePlant;
+
+    /// <summary>True while this is an empty pot standing in the world (used by GardenPots to count pots).</summary>
+    public bool IsEmptyPot => !hasBecomePlant;
 
     /// <summary>
     /// Checks the seed marker, creates its first plant stage, and animates the seed into the pot.
@@ -68,7 +73,7 @@ public class BasePotSeedPlanter : MonoBehaviour
         // Planting uses one seed from the player's account. More can be bought in the shop.
         if (!PlayerProfile.Instance.TryUseSeed(species))
         {
-            Debug.Log($"No {species} seeds left. Buy more in the shop.", this);
+            GameToast.Show($"No {species} seeds left. Buy more in the shop.");
             return;
         }
 
@@ -162,6 +167,8 @@ public class BasePotSeedPlanter : MonoBehaviour
 
         // Register the new plant with the garden so it grows, is saved, and sends reminders.
         PlantState plantState = PlantState.CreateSeedling(species);
+        // Hand the pot over before AddPlant, which tells the pot counter to recount.
+        hasBecomePlant = true;
         GardenManager.Instance.AddPlant(plantState);
         PlantGrowth.AttachTo(plant, plantState, 1, false);
 

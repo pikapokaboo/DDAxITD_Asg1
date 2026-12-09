@@ -20,3 +20,9 @@ MonoBehaviour:
   levelUpVolume: 0.8
   pop: {fileID: 8300000, guid: 5c3d1b79d5ccf8c43b75e266b0a10c5d, type: 3}
   popVolume: 0.8
+  money: {fileID: 8300000, guid: cc277741fc83f554db1890b483809e8f, type: 3}
+  moneyVolume: 0.8
+  purchase: {fileID: 8300000, guid: 3d83f10a50b05144f8b02e9c64b39ead, type: 3}
+  purchaseVolume: 0.8
+  buttonTap: {fileID: 8300000, guid: 0bca3c202ca9a7b40a66569318134c24, type: 3}
+  buttonTapVolume: 0.6

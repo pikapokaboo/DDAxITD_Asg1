@@ -27,6 +27,9 @@ public class PlayerProfileData
     public SpeciesCounts fullyGrown = new SpeciesCounts();
     // The most valuable harvest of each plant so far. A sellValue of 0 means none yet.
     public SpeciesBests personalBests = new SpeciesBests();
+    // The biggest harvest (largest sizeMultiplier) of any plant, for the website's leaderboard.
+    // A sizeMultiplier of 0 means the player has not harvested anything yet.
+    public HarvestedProduce biggestHarvest = new HarvestedProduce();
 
     // ---------- Rewards ----------
     // Harvests in a row below the pity quality. When it reaches the limit, the next harvest is guaranteed rare.
@@ -38,9 +41,16 @@ public class PlayerProfileData
     // ---------- Inventory ----------
     // Species whose seed packet has been scanned. Only unlocked seeds can be bought in the shop.
     public SpeciesFlags unlockedSeeds = new SpeciesFlags();
+    // Seeds waiting to be planted. Never more than the player's empty pots (the shop checks this).
     public SpeciesCounts seeds = new SpeciesCounts();
+    // A free seed the shop owes the player: given when a packet is first scanned without an empty pot ready.
+    public SpeciesFlags freeSeeds = new SpeciesFlags();
     public int fertiliser;
-    // Harvested produce waiting to be sold in the shop.
+    // Pots the player owns, bought in the shop up to the limit in PlayerDataSettings. Pots are never used up:
+    // a pot without a plant is simply not placed when the garden reloads, and goes back to the player's UI count.
+    public int pots;
+    // No longer filled: harvests now sell automatically. Kept so older saves still load,
+    // and any harvests left in it are sold once when the account loads.
     public List<HarvestedProduce> produce = new List<HarvestedProduce>();
 
     /// <summary>
@@ -52,7 +62,9 @@ public class PlayerProfileData
         if (plantsKilledBySpecies == null) plantsKilledBySpecies = new SpeciesCounts();
         if (fullyGrown == null) fullyGrown = new SpeciesCounts();
         if (personalBests == null) personalBests = new SpeciesBests();
+        if (biggestHarvest == null) biggestHarvest = new HarvestedProduce();
         if (unlockedSeeds == null) unlockedSeeds = new SpeciesFlags();
+        if (freeSeeds == null) freeSeeds = new SpeciesFlags();
         if (seeds == null) seeds = new SpeciesCounts();
         if (produce == null) produce = new List<HarvestedProduce>();
         produce.RemoveAll(item => item == null);
@@ -177,12 +189,12 @@ public enum ProduceQuality
 
 /// <summary>
 /// One harvest's random result: what grew, how good, how big and how many.
-/// It waits in the player's inventory until it is sold in the shop.
+/// It is sold automatically as soon as the plant is harvested.
 /// </summary>
 [Serializable]
 public class HarvestedProduce
 {
-    // Unique id, so the shop can sell this exact harvest.
+    // Unique id for this harvest.
     public string id;
     // Saved as text (for example "Banana" and "Golden") so the website can show them directly.
     public string species;
@@ -199,7 +211,7 @@ public class HarvestedProduce
     public bool pityBonus;
     // True when this harvest beat the player's previous best for this plant.
     public bool wasPersonalBest;
-    // Coins the shop pays for this harvest.
+    // Coins the player received when this harvest was sold.
     public int sellValue;
     public long harvestedAtUnixMs;
 

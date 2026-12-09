@@ -375,6 +375,11 @@ public class PlantGrowth : MonoBehaviour
         next.transform.localScale = current.localScale;
         next.transform.SetSiblingIndex(current.GetSiblingIndex());
 
+        // Clearing a dead plant: the new empty pot already exists, so stop counting the dead plant now.
+        // Otherwise the same pot would count twice during the animation. Its state is not needed for the animation.
+        if (change == ModelChange.ClearToEmptyPot && GardenManager.Instance != null)
+            GardenManager.Instance.RemovePlant(state);
+
         VisualRootPose[] oldVisuals = FindPlantVisualRoots(current);
         VisualRootPose[] newVisuals = FindPlantVisualRoots(next.transform);
         HideOldPotAndInteractions();
@@ -396,16 +401,10 @@ public class PlantGrowth : MonoBehaviour
     {
         yield return animation;
 
-        if (change == ModelChange.ClearToEmptyPot)
-        {
-            // The new empty pot has its own Base Pot Seed Planter, so it is ready for a seed.
-            if (GardenManager.Instance != null)
-                GardenManager.Instance.RemovePlant(state);
-        }
-        else
-        {
+        // A cleared pot was already removed from the garden in ChangeModel. The new empty pot has its
+        // own Base Pot Seed Planter, so it is ready for a seed.
+        if (change != ModelChange.ClearToEmptyPot)
             AttachTo(next, state, nextShownStage, nextShowsDead);
-        }
 
         Destroy(gameObject);
     }

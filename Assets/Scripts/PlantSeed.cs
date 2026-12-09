@@ -12,6 +12,12 @@ public class PlantSeed : MonoBehaviour
 
     public PlantSpecies Species => plantSpecies;
 
+    /// <summary>
+    /// True for a seed the player owns that the Seed Delivery Spawner placed (for example one bought in the
+    /// shop), rather than the free seed shown on a scanned packet. Planting it should not hide that packet's seed.
+    /// </summary>
+    public bool PlacedFromInventory { get; set; }
+
     /// <summary>Returns the tracked prefab name so a planted seed stays consumed.</summary>
     public string TrackedPrefabName
     {

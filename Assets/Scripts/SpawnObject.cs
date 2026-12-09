@@ -51,7 +51,15 @@ public class SpawnObject : MonoBehaviour
         if (prefabSupply != null && prefabSupply.SupplyType == CareSupplyType.Fertiliser
             && !PlayerProfile.Instance.HasFertiliser)
         {
-            Debug.Log("No fertiliser left. Buy more in the shop.");
+            GameToast.Show("No fertiliser left. Buy more in the shop.");
+            return;
+        }
+
+        // Pots come from the player's own pots: each one placed or planted uses one up until it is harvested.
+        bool isPot = objectToSpawn.GetComponent<BasePotSeedPlanter>() != null;
+        if (isPot && GardenPots.Available <= 0)
+        {
+            GameToast.Show("No pots left to place. Buy one in the shop, or harvest a plant to free its pot.");
             return;
         }
 
@@ -80,6 +88,9 @@ public class SpawnObject : MonoBehaviour
 
         spawnedObjects.Add(newObject);
         GameSounds.PlayPop();
+
+        if (isPot)
+            GardenPots.NotifyChanged();
     }
 
     /// <summary>
@@ -105,7 +116,7 @@ public class SpawnObject : MonoBehaviour
     {
         if (!allowDestroyAndRespawn)
         {
-            Debug.Log("Maximum objects reached!");
+            GameToast.Show("That's as many as you can place at once.");
             return false;
         }
 
@@ -116,7 +127,7 @@ public class SpawnObject : MonoBehaviour
         CareSupply supply = oldestObject.GetComponent<CareSupply>();
         if (supply != null && supply.IsBeingUsed)
         {
-            Debug.Log($"{oldestObject.name} is still being used. Try again when it has finished.");
+            GameToast.Show("Still pouring! Try again when it has finished.");
             return false;
         }
 
