@@ -12,7 +12,7 @@ Planterra promotes a real seed store. Players scan the image on a real seed pack
 | **Unity** | Unity 6 (6000.3.13f1), AR Foundation 6.5, XR Interaction Toolkit 3.5 |
 | **Backend** | Firebase Authentication + Realtime Database |
 | **Website** | _link to the deployed website_ |
-| **Demo video** | _link to the video showing the Realtime Database updating_ |
+| **Demo video** | [Videos/DDA_Asg1_Plantera_Video.mp4](Videos/DDA_Asg1_Plantera_Video.mp4) |
 
 ---
 
