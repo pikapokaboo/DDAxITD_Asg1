@@ -723,6 +723,25 @@ public class PlayerProfile : MonoBehaviour
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// Firebase wraps its real error (such as "Permission denied") inside other errors, and the outer one
+    /// only says "Internal task faulted". This collects every inner message so the Console shows the real reason.
+    /// </summary>
+    private static string DescribeError(AggregateException error)
+    {
+        List<string> messages = new List<string>();
+        foreach (Exception inner in error.Flatten().InnerExceptions)
+        {
+            for (Exception current = inner; current != null; current = current.InnerException)
+            {
+                if (!messages.Contains(current.Message))
+                    messages.Add(current.Message);
+            }
+        }
+
+        return string.Join(" / ", messages);
+    }
+
     /// <summary>Writes all the player's data to the database. Does nothing when nobody is signed in.</summary>
     private void SaveNow()
     {
@@ -739,8 +758,10 @@ public class PlayerProfile : MonoBehaviour
             if (!task.IsFaulted && !task.IsCanceled)
                 return;
 
-            string details = task.Exception != null ? task.Exception.GetBaseException().Message : "The request was cancelled.";
-            Debug.LogWarning($"Could not save the player's data. Trying again in {SaveRetrySeconds} seconds. " + details);
+            string details = task.Exception != null ? DescribeError(task.Exception) : "The request was cancelled.";
+            Debug.LogWarning($"Could not save the player's data. Trying again in {SaveRetrySeconds} seconds. {details}\n" +
+                             "If this says permission denied, the database rules are rejecting the save: publish the " +
+                             "latest FirebaseSetup/database.rules.json in the Firebase console.");
 
             // Try again later, but only if the same player is still signed in.
             if (userReference == savedReference && !saveQueued)
