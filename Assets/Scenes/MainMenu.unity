@@ -393,6 +393,7 @@ GameObject:
   - component: {fileID: 196728711}
   - component: {fileID: 196728710}
   - component: {fileID: 196728709}
+  - component: {fileID: 196728712}
   m_Layer: 5
   m_Name: Page
   m_TagString: Untagged
@@ -462,7 +463,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 196728710}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 196728712}
+        m_TargetAssemblyTypeName: OpenWebsiteButton, Assembly-CSharp
+        m_MethodName: OpenWebsite
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &196728710
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3177,3 +3190,16 @@ SceneRoots:
   - {fileID: 1499707011}
   - {fileID: 722081770}
   - {fileID: 1358691301}
+--- !u!114 &196728712
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 196728707}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8551cfccac144b8baca590a7c236228a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OpenWebsiteButton
+  websiteUrl: https://pikapokaboo.github.io/DDAxITD_Website/

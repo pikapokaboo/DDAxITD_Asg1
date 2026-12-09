@@ -11,8 +11,8 @@ Planterra promotes a real seed store. Players scan the image on a real seed pack
 | **Platform** | Android / iOS (AR Foundation), tested in the Unity Editor with XR Simulation |
 | **Unity** | Unity 6 (6000.3.13f1), AR Foundation 6.5, XR Interaction Toolkit 3.5 |
 | **Backend** | Firebase Authentication + Realtime Database |
-| **Website** | _link to the deployed website_ |
-| **Website code** | _link to the website's GitHub repository_ |
+| **Website** | [pikapokaboo.github.io/DDAxITD_Website](https://pikapokaboo.github.io/DDAxITD_Website/) |
+| **Website code** | [github.com/pikapokaboo/DDAxITD_Website](https://github.com/pikapokaboo/DDAxITD_Website) |
 | **Demo video** | [Videos/DDA_Asg1_Planterra_Video.mp4](Videos/DDA_Asg1_Planterra_Video.mp4) |
 
 ---
@@ -35,7 +35,7 @@ Planterra promotes a real seed store. Players scan the image on a real seed pack
    │                        │
    └──────────┬─────────────┘
               ▼
-          Main Menu ───────────► Website (Page button)
+          Main Menu ───────────► Website (Page button opens it)
    (coins, Archive progress,
     sign out, daily reward)
       │        │        │
