@@ -13,7 +13,6 @@ Plantera promotes a real seed store. Players scan the image on a real seed packe
 | **Backend** | Firebase Authentication + Realtime Database |
 | **Website** | [pikapokaboo.github.io/DDAxITD_Website](https://pikapokaboo.github.io/DDAxITD_Website/) |
 | **Website code** | [github.com/pikapokaboo/DDAxITD_Website](https://github.com/pikapokaboo/DDAxITD_Website) |
-| **Demo video** | [Videos/DDA_Asg1_Plantera_Video.mp4](Videos/DDA_Asg1_Plantera_Video.mp4) |
 
 ---
 
