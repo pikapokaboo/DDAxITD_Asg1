@@ -3,8 +3,8 @@ using UnityEngine;
 
 /// <summary>
 /// One place for game-wide account and economy settings: the Firebase database address, what new
-/// accounts start with, the fertiliser price, the odds of the random harvest roll, the pity counter
-/// and daily rewards. Each plant's own prices are on its asset in Assets/Resources/Plants.
+/// accounts start with, the fertiliser price, the odds of the random harvest roll, the pity counter,
+/// daily rewards and the size of everything placed in AR. Each plant's own prices are on its asset in Assets/Resources/Plants.
 /// The settings live in the "PlayerDataSettings" asset inside Assets/Resources, so any script can
 /// read them without a scene reference. Select that asset to change them.
 /// </summary>
@@ -96,6 +96,12 @@ public class PlayerDataSettings : ScriptableObject
     [Tooltip("Hours ahead of UTC for the time zone where a new day starts. Singapore is 8.")]
     [SerializeField, Range(-12, 14)] private int dailyResetUtcOffsetHours = 8;
 
+    [Header("AR size")]
+    [Tooltip("Size of everything placed in AR (pots, plants, seeds, watering cans, fertiliser, timers and " +
+             "pouring effects) compared with its prefab. 1 = prefab size, 0.5 = half size. " +
+             "Everything shrinks together, so timers and pouring stay lined up with the pots.")]
+    [SerializeField, Range(0.1f, 2f)] private float arObjectScale = 0.5f;
+
     [Header("Testing")]
     [Tooltip("When nobody is signed in (for example pressing Play on the game scene directly), " +
              "seeds and fertiliser are free and unlimited so the game can be tested. Nothing is saved online.")]
@@ -118,6 +124,7 @@ public class PlayerDataSettings : ScriptableObject
     public float MinSize => Mathf.Min(minSize, maxSize);
     public float MaxSize => Mathf.Max(minSize, maxSize);
     public bool CarefulCareRollsTwice => carefulCareRollsTwice;
+    public float ArObjectScale => arObjectScale;
     public int PityAfterHarvests => pityAfterHarvests;
     public ProduceQuality PityQuality => pityQuality;
     public int DailyRewardCoins => dailyRewardCoins;

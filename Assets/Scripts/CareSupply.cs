@@ -155,7 +155,9 @@ public class CareSupply : MonoBehaviour
         // Move the marked pour point to the timer plus this supply's adjustable offset.
         // The offset was tuned in the TestingScene with the camera facing +Z. When spawned in AR,
         // the supply is turned to face the player, so the offset turns by the same amount.
-        Vector3 pourTargetPosition = potTargetPosition + playerFacingTurn * pourTargetOffset;
+        // The offset is in metres at prefab size, so shrink it to the AR size like the pot and supply.
+        Vector3 pourTargetPosition = potTargetPosition
+            + playerFacingTurn * (pourTargetOffset * PlayerDataSettings.Current.ArObjectScale);
         yield return MovePivot(initialPourPosition, pourTargetPosition);
 
         Quaternion tiltedRotation = initialRotation * (supplyType == CareSupplyType.Water
@@ -253,21 +255,25 @@ public class CareSupply : MonoBehaviour
         // A new Particle System starts playing straight away, and Unity refuses to change its
         // duration while it plays. Stop it first so the settings below can be applied.
         particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        // Particle settings are in metres at prefab size. Shrinking size, speed and gravity by the same
+        // amount makes the stream follow the same path, just smaller, so it still lands in the smaller pot.
+        float arScale = PlayerDataSettings.Current.ArObjectScale;
+
         ParticleSystem.MainModule main = particles.main;
         main.playOnAwake = false;
         main.loop = true;
         main.duration = PourDuration;
         main.startLifetime = supplyType == CareSupplyType.Water ? waterLifetime : fertilizerLifetime;
-        main.startSpeed = supplyType == CareSupplyType.Water ? waterStartSpeed : fertilizerStartSpeed;
+        main.startSpeed = (supplyType == CareSupplyType.Water ? waterStartSpeed : fertilizerStartSpeed) * arScale;
         main.startSize3D = true;
-        float sizeMultiplier = supplyType == CareSupplyType.Water ? waterSizeMultiplier : fertilizerSizeMultiplier;
+        float sizeMultiplier = (supplyType == CareSupplyType.Water ? waterSizeMultiplier : fertilizerSizeMultiplier) * arScale;
         main.startSizeX = (supplyType == CareSupplyType.Water ? 0.022f : 0.055f) * sizeMultiplier;
         main.startSizeY = (supplyType == CareSupplyType.Water ? 0.042f : 0.055f) * sizeMultiplier;
         main.startSizeZ = (supplyType == CareSupplyType.Water ? 0.022f : 0.055f) * sizeMultiplier;
         main.startColor = supplyType == CareSupplyType.Water
             ? new Color(0.45f, 0.78f, 1f, 0.9f)
             : new Color(0.42f, 0.22f, 0.08f, 1f);
-        main.gravityModifier = supplyType == CareSupplyType.Water ? waterGravity : fertilizerGravity;
+        main.gravityModifier = (supplyType == CareSupplyType.Water ? waterGravity : fertilizerGravity) * arScale;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
         main.maxParticles = 100;
 
@@ -277,7 +283,7 @@ public class CareSupply : MonoBehaviour
         ParticleSystem.ShapeModule shape = particles.shape;
         shape.shapeType = ParticleSystemShapeType.Cone;
         shape.angle = supplyType == CareSupplyType.Water ? waterConeAngle : fertilizerConeAngle;
-        shape.radius = supplyType == CareSupplyType.Water ? 0.012f : 0.008f;
+        shape.radius = (supplyType == CareSupplyType.Water ? 0.012f : 0.008f) * arScale;
         shape.radiusThickness = 1f;
 
         // Kill particles on contact with the pot mesh so they do not fall through the scene.
@@ -318,6 +324,8 @@ public class CareSupply : MonoBehaviour
         float soilHeight = potBoundsForParticles.max.y;
         Vector3 potCenter = potBoundsForParticles.center;
         Vector3 potExtents = potBoundsForParticles.extents;
+        // Particles that miss the pot are removed a little above the soil, scaled to the AR size.
+        float missedPotMargin = 0.15f * PlayerDataSettings.Current.ArObjectScale;
 
         for (int i = 0; i < particleCount; i++)
         {
@@ -325,7 +333,7 @@ public class CareSupply : MonoBehaviour
             bool insidePotFootprint = Mathf.Abs(particlePosition.x - potCenter.x) <= potExtents.x
                 && Mathf.Abs(particlePosition.z - potCenter.z) <= potExtents.z;
             bool touchedSoilHeight = particlePosition.y <= soilHeight;
-            bool fellOutsidePot = !insidePotFootprint && particlePosition.y <= soilHeight + 0.15f;
+            bool fellOutsidePot = !insidePotFootprint && particlePosition.y <= soilHeight + missedPotMargin;
 
             if (touchedSoilHeight || fellOutsidePot)
             {

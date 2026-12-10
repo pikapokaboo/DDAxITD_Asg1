@@ -87,6 +87,8 @@ public class SeedDeliverySpawner : MonoBehaviour
         Vector3 rowCentre = ARFloorFinder.FindFloorPointAhead(cameraTransform, spawnDistance, fallbackFloorBelowCamera);
         Quaternion facing = ARFloorFinder.FacingSameWayAsCamera(cameraTransform);
         Vector3 right = facing * Vector3.right;
+        // Smaller seeds sit closer together, so the gaps between them look the same.
+        float arScale = PlayerDataSettings.Current.ArObjectScale;
 
         for (int i = 0; i < seeds.Count; i++)
         {
@@ -97,9 +99,10 @@ public class SeedDeliverySpawner : MonoBehaviour
                 continue;
             }
 
-            float offsetAlongRow = (i - (seeds.Count - 1) * 0.5f) * spacing;
+            float offsetAlongRow = (i - (seeds.Count - 1) * 0.5f) * spacing * arScale;
             Vector3 position = rowCentre + right * offsetAlongRow;
             GameObject seed = Instantiate(prefab, position, facing * prefab.transform.rotation);
+            seed.transform.localScale = prefab.transform.localScale * arScale;
             ARFloorFinder.RestOnFloor(seed, rowCentre.y);
 
             // Mark it as an owned seed, so planting it does not hide the seed on that plant's packet this session.

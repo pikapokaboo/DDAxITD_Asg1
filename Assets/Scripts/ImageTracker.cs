@@ -54,6 +54,7 @@ public class ImageTracker : MonoBehaviour
         {
             GameObject newPrefab = Instantiate(prefab);
             newPrefab.name = prefab.name;
+            newPrefab.transform.localScale = prefab.transform.localScale * PlayerDataSettings.Current.ArObjectScale;
             newPrefab.SetActive(false);
             spawnedPrefabs.Add(prefab.name, newPrefab);
             spawnedObjects.Add(newPrefab, prefab);
@@ -130,7 +131,10 @@ public class ImageTracker : MonoBehaviour
 
                     spawnedPrefab.transform.SetParent(trackedImage.transform);
 
-                    spawnedPrefab.transform.localPosition = spawnedObjects[spawnedPrefab].transform.localPosition;
+                    // The item is shrunk to the AR size, so its distance from the packet shrinks by the same
+                    // amount. Otherwise a smaller seed would float above the packet.
+                    spawnedPrefab.transform.localPosition = spawnedObjects[spawnedPrefab].transform.localPosition
+                        * PlayerDataSettings.Current.ArObjectScale;
                     spawnedPrefab.transform.localRotation = spawnedObjects[spawnedPrefab].transform.localRotation;
 
                     spawnedPrefab.SetActive(true);

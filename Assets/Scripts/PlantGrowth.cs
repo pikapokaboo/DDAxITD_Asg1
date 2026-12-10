@@ -170,9 +170,12 @@ public class PlantGrowth : MonoBehaviour
                 return potCollider.bounds;
 
             Renderer potRenderer = GetComponent<Renderer>();
-            return potRenderer != null
-                ? potRenderer.bounds
-                : new Bounds(transform.position + Vector3.up * 0.4f, new Vector3(0.8f, 0.8f, 0.8f));
+            if (potRenderer != null)
+                return potRenderer.bounds;
+
+            // No collider or mesh to measure, so guess a pot-sized box at the AR size.
+            float arScale = PlayerDataSettings.Current.ArObjectScale;
+            return new Bounds(transform.position + Vector3.up * 0.4f * arScale, Vector3.one * 0.8f * arScale);
         }
     }
 
@@ -197,6 +200,8 @@ public class PlantGrowth : MonoBehaviour
         labelObject.transform.localPosition = GardenManager.Instance.TimerLocalPosition;
         labelObject.transform.localRotation = GardenManager.Instance.TimerLocalRotation;
         PlantGrowthTimerVisual.KeepWorldScaleIndependentOfParent(labelObject.transform);
+        // The pot was shrunk to the AR size, so shrink the text by the same amount to keep it in proportion.
+        labelObject.transform.localScale *= PlayerDataSettings.Current.ArObjectScale;
 
         label = labelObject.AddComponent<TextMesh>();
         PlantGrowthTimerVisual.Configure(label);

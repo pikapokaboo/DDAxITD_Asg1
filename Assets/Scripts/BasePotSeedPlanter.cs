@@ -132,6 +132,8 @@ public class BasePotSeedPlanter : MonoBehaviour
 
         Vector3 seedStartPosition = seed.transform.position;
         Vector3 seedStartScale = seed.transform.localScale;
+        // The seed moves in world space (not inside the pot), so match its sink depth to the AR size.
+        float seedSinkDistance = SeedSinkDistance * PlayerDataSettings.Current.ArObjectScale;
         float animationTime = 0f;
 
         while (animationTime < SeedPlantAnimationDuration)
@@ -141,7 +143,7 @@ public class BasePotSeedPlanter : MonoBehaviour
                 Mathf.Clamp01(animationTime / SeedPlantAnimationDuration));
 
             // The seed disappears into the soil as the new plant grows upward.
-            seed.transform.position = seedStartPosition + Vector3.down * SeedSinkDistance * progress;
+            seed.transform.position = seedStartPosition + Vector3.down * seedSinkDistance * progress;
             seed.transform.localScale = Vector3.Lerp(seedStartScale, Vector3.zero, progress);
 
             foreach (SproutPose sprout in sproutPoses)

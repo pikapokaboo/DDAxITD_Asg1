@@ -456,6 +456,8 @@ public class GardenManager : MonoBehaviour
         Quaternion facing = ARFloorFinder.FacingSameWayAsCamera(cameraTransform);
         // The row runs left to right across the player's view.
         Vector3 right = facing * Vector3.right;
+        // Restored pots use the same AR size as newly placed ones, and smaller pots sit closer together.
+        float arScale = PlayerDataSettings.Current.ArObjectScale;
 
         for (int i = 0; i < plants.Count; i++)
         {
@@ -469,10 +471,10 @@ public class GardenManager : MonoBehaviour
                 continue;
             }
 
-            float offsetAlongRow = (i - (plants.Count - 1) * 0.5f) * restoreSpacing;
+            float offsetAlongRow = (i - (plants.Count - 1) * 0.5f) * restoreSpacing * arScale;
             GameObject plantObject = Instantiate(prefab, rowCentre + right * offsetAlongRow, facing);
-            // Planted pots keep the Base_Pot size, so restored ones match.
-            plantObject.transform.localScale = basePotPrefab.transform.localScale;
+            // Planted pots keep the placed Base_Pot size, so restored ones match.
+            plantObject.transform.localScale = basePotPrefab.transform.localScale * arScale;
             // Rest it on the floor before the label is added, so the label does not count as part of the model.
             ARFloorFinder.RestOnFloor(plantObject, rowCentre.y);
             PlantGrowth.AttachTo(plantObject, plant, plant.stage, plant.isDead);

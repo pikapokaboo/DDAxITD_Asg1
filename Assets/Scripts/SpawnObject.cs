@@ -79,6 +79,8 @@ public class SpawnObject : MonoBehaviour
             floorPoint,
             cameraTurn * objectToSpawn.transform.rotation
         );
+        // Shrink it to the AR size before resting it on the floor, so the smaller model touches the floor.
+        newObject.transform.localScale = objectToSpawn.transform.localScale * PlayerDataSettings.Current.ArObjectScale;
         ARFloorFinder.RestOnFloor(newObject, floorPoint.y);
 
         // Tell watering cans and fertiliser how far they were turned, so their pour lines up too.
