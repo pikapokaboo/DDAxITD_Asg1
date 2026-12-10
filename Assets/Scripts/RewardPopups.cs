@@ -101,8 +101,8 @@ public class RewardPopups : MonoBehaviour
 
     private void ShowArchiveComplete()
     {
-        string message = "You have grown every plant in Planterra and filled the whole Archive.\n" +
-                         Colored("<b>You are a Planterra Gardener!</b>", highlightColor) +
+        string message = "You have grown every plant in Plantera and filled the whole Archive.\n" +
+                         Colored("<b>You are a Plantera Gardener!</b>", highlightColor) +
                          "\nThanks for playing. Your garden stays open if you want to keep growing.";
 
         // The end of the game: the button takes the player back to the start.

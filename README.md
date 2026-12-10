@@ -1,8 +1,8 @@
-# Planterra
+# Plantera
 
 An AR mobile garden game made in Unity for the NP ITD x DDA Assignment 1.
 
-Planterra promotes a real seed store. Players scan the image on a real seed packet to unlock that plant, then grow it in AR in their own room: plant the seed in a pot, water it, speed it up with fertiliser, and harvest it for coins. Each plant they fully grow opens its page in the **Archive**, which teaches them how to grow the real plant at home.
+Plantera promotes a real seed store. Players scan the image on a real seed packet to unlock that plant, then grow it in AR in their own room: plant the seed in a pot, water it, speed it up with fertiliser, and harvest it for coins. Each plant they fully grow opens its page in the **Archive**, which teaches them how to grow the real plant at home.
 
 | | |
 | --- | --- |
@@ -13,7 +13,7 @@ Planterra promotes a real seed store. Players scan the image on a real seed pack
 | **Backend** | Firebase Authentication + Realtime Database |
 | **Website** | [pikapokaboo.github.io/DDAxITD_Website](https://pikapokaboo.github.io/DDAxITD_Website/) |
 | **Website code** | [github.com/pikapokaboo/DDAxITD_Website](https://github.com/pikapokaboo/DDAxITD_Website) |
-| **Demo video** | [Videos/DDA_Asg1_Planterra_Video.mp4](Videos/DDA_Asg1_Planterra_Video.mp4) |
+| **Demo video** | [Videos/DDA_Asg1_Plantera_Video.mp4](Videos/DDA_Asg1_Plantera_Video.mp4) |
 
 ---
 
@@ -172,7 +172,7 @@ Costs **15**. While active, the plant grows **twice as fast**. It does not drain
 
 ### Must-haves
 
-| Requirement | Where it is in Planterra |
+| Requirement | Where it is in Plantera |
 | --- | --- |
 | Works in the Unity Editor | Runs with XR Simulation. Start Play from the **Login** scene. |
 | Clear start | Login → Main Menu |
@@ -183,7 +183,7 @@ Costs **15**. While active, the plant grows **twice as fast**. It does not drain
 | Non-primitive, textured models | Pots, plants (3 stages + dead versions each), watering can, fertiliser, seed packet |
 | Firebase Realtime Database | `users/`, `gardens/`, `admins/` (see below) |
 | Firebase Auth | Sign up, log in, sign out, all linked to the database |
-| Database JSON export | `FirebaseSetup/DDA_Asg1_Planterra_Database.json` |
+| Database JSON export | `FirebaseSetup/DDA_Asg1_Plantera_Database.json` |
 
 ### Additional features
 

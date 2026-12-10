@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Opens the Planterra website in the phone's browser.
+/// Opens the Plantera website in the phone's browser.
 /// Put it on a button and call OpenWebsite() from the button's On Click list.
 /// </summary>
 public class OpenWebsiteButton : MonoBehaviour

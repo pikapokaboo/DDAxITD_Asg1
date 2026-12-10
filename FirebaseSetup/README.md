@@ -38,7 +38,7 @@ The rules:
 
 ## Sample data
 
-`DDA_Asg1_Planterra_Database.json` is the sample export the brief asks for. It has two example players, their gardens and an admin placeholder.
+`DDA_Asg1_Plantera_Database.json` is the sample export the brief asks for. It has two example players, their gardens and an admin placeholder.
 
 **Warning:** in the console, **Import JSON** replaces *everything* in the database. Use it only on an empty or test database. Export your real data first.
 
