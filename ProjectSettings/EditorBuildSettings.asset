@@ -23,6 +23,18 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Archive.unity
     guid: 86af3fee085b7ec43b857585b69bab01
+  - enabled: 0
+    path: Assets/Scenes/TestingScene.unity
+    guid: 19990553ef13a8c42b8ec8f037c42a51
+  - enabled: 1
+    path: Assets/Scenes/Banana.unity
+    guid: 27ee1628482b81e4fa657f8e5660d5fd
+  - enabled: 1
+    path: Assets/Scenes/Cacti.unity
+    guid: ad45c13d8b59a024fbb5666ea58c1e0d
+  - enabled: 1
+    path: Assets/Scenes/Chili.unity
+    guid: dd9ae4b0471e0dd46897c5781f6fc4ad
   m_configObjects:
     UnityEditor.XR.ARCore.ARCoreSettings: {fileID: 11400000, guid: 6ee72d15cf39dd748a13eac57397b9af, type: 2}
     UnityEditor.XR.ARKit.ARKitSettings: {fileID: 11400000, guid: 0465d33c6aee55f44b0237db8b0e0259, type: 2}
