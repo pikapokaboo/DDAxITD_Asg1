@@ -8,7 +8,7 @@ Plantera promotes a real seed store. Players scan the image on a real seed packe
 | --- | --- |
 | **Team** | BackPain |
 | **Members** | Reyner Chye (S10270880E), Chloe Gabriella Kwie (S10272750C) |
-| **Platform** | Android / iOS (AR Foundation), tested in the Unity Editor with XR Simulation |
+| **Platform** | Android, tested in the Unity Editor with XR Simulation |
 | **Unity** | Unity 6 (6000.3.13f1), AR Foundation 6.5, XR Interaction Toolkit 3.5 |
 | **Backend** | Firebase Authentication + Realtime Database |
 | **Website** | [pikapokaboo.github.io/DDAxITD_Website](https://pikapokaboo.github.io/DDAxITD_Website/) |
