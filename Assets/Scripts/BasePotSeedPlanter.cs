@@ -36,6 +36,13 @@ public class BasePotSeedPlanter : MonoBehaviour
     /// <summary>True while this is an empty pot standing in the world (used by GardenPots to count pots).</summary>
     public bool IsEmptyPot => !hasBecomePlant;
 
+    private void Awake()
+    {
+        // Keep the empty pot on the floor as AR fine-tunes where the floor is.
+        if (GetComponent<StayOnARFloor>() == null)
+            gameObject.AddComponent<StayOnARFloor>();
+    }
+
     /// <summary>
     /// Checks the seed marker, creates its first plant stage, and animates the seed into the pot.
     /// </summary>

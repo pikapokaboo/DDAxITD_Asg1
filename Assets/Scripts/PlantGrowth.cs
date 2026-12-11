@@ -59,6 +59,16 @@ public class PlantGrowth : MonoBehaviour
         if (canBeDragged && plantObject.GetComponent<GrabObject>() == null)
             plantObject.AddComponent<GrabObject>();
 
+        // A planted pot slides along the floor and settles back onto it when let go,
+        // just like the empty pot, so it never floats in the air.
+        GrabObject grabObject = plantObject.GetComponent<GrabObject>();
+        if (grabObject != null)
+            grabObject.SnapToFloorWhenDropped = true;
+
+        // Keep the pot on the floor as AR fine-tunes where the floor is.
+        if (plantObject.GetComponent<StayOnARFloor>() == null)
+            plantObject.AddComponent<StayOnARFloor>();
+
         PlantGrowth plant = plantObject.AddComponent<PlantGrowth>();
         plant.state = plantState;
         plant.rules = GardenManager.Instance.GetRules(plantState.species);
